@@ -79,12 +79,13 @@ def get_simulations(trim_scenario_id):
                     if not isinstance(report, list):
                         report = [report]
 
-                    base_sheet_name = f'({simulation.name.replace("Simulation", "").strip()}) {simulation.chemical.name}'
                     for i, df in enumerate(report, start=1):
-                        if i > 1:
-                            sheet_name = f'{base_sheet_name} (Metadata)'
+                        if i > 2:
+                            sheet_name = f'{simulation.name} (Metadata {i})'
+                        elif i > 1:
+                            sheet_name = f'{simulation.name} (Metadata)'
                         else:
-                            sheet_name = base_sheet_name
+                            sheet_name = simulation.name
                         try:
                             df.to_excel(writer, sheet_name=sheet_name[:31], index=False, header=(i < 2))
                         except Exception:
