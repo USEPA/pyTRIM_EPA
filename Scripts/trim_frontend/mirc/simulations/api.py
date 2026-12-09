@@ -53,6 +53,8 @@ def get_simulations(trim_scenario_id):
 
     f = request.args.get('format', 'json')
     if f == 'xlsx':
+        EXCEL_SHEET_NAME_CHAR_LIMIT = 31
+
         with tempfile.TemporaryDirectory() as tmpdir:
             n = f'{trim_scenario.name}_Risk_Simulations.xlsx'
             n = n.replace('/', '_').replace('\\', '_')
@@ -79,15 +81,26 @@ def get_simulations(trim_scenario_id):
                     if not isinstance(report, list):
                         report = [report]
 
+                    base_sheet_name = f'({simulation.name.replace("Simulation", "").strip()}) {simulation.chemical.name}'
                     for i, df in enumerate(report, start=1):
                         if i > 2:
-                            sheet_name = f'{simulation.name} (Metadata {i})'
+                            suffix = f' (Metadata {i})'
                         elif i > 1:
-                            sheet_name = f'{simulation.name} (Metadata)'
+                            suffix = ' (Metadata)'
                         else:
-                            sheet_name = simulation.name
+                            suffix = ''
+                        max_base_len = EXCEL_SHEET_NAME_CHAR_LIMIT - len(suffix)
+                        if len(base_sheet_name) > max_base_len:
+                            max_base_len -= 3
+                            suffix = '...' + suffix
+                        sheet_name = base_sheet_name[:max_base_len] + suffix
                         try:
-                            df.to_excel(writer, sheet_name=sheet_name[:31], index=False, header=(i < 2))
+                            df.to_excel(
+                                writer,
+                                sheet_name=sheet_name[:EXCEL_SHEET_NAME_CHAR_LIMIT],
+                                index=False,
+                                header=(i < 2)
+                            )
                         except Exception:
                             import traceback
                             traceback.print_exc()
