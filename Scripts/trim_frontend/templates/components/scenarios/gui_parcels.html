@@ -532,13 +532,12 @@ onDomLoad(function () {
 
         map = L.map('mapid', { drawControl: false }).setView([35.99, -78.90], 12);
 
-        var StreetBM = L.tileLayer('https://api.mapbox.com/styles/v1/{id}/tiles/{z}/{x}/{y}?access_token=pk.eyJ1IjoiY2JiaXJ5b2wiLCJhIjoiY2xnZHZ4cnVvMGcwZTNkcXJ6ZTNvM3N0dSJ9.S6TzhpcjiSv1qttl8B1UMA', {
-            maxZoom: 18,
-            attribution: 'Map data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, ' +
-                'Imagery © <a href="https://www.mapbox.com/">Mapbox</a>',
-            id: 'mapbox/streets-v11',
-            tileSize: 512,
-            zoomOffset: -1
+        var StreetBM = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: 'Map data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+            //id: 'mapbox/streets-v11',
+            //tileSize: 512,
+            //zoomOffset: -1
         }).addTo(map);
 
         var Esri_WorldTopoMap = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
@@ -555,11 +554,47 @@ onDomLoad(function () {
             "Imagery": Esri_WorldImagery,
         }
 
-        var wmsNLCD2016 = L.tileLayer.wms('https://www.mrlc.gov/geoserver/mrlc_display/NLCD_2016_Land_Cover_L48/ows?SERVICE=WMS&', {
-            layers: 'NLCD_2016_Land_Cover_L48'
+        /*
+            https://www.mrlc.gov/data-services-page > Annual NLCD or Legacy Land Cover > WMS
+        */
+        var wmsNLCD_Annual = L.tileLayer.wms('https://www.mrlc.gov/geoserver/mrlc_Land-Cover-Native_conus_year_data/wms', {
+            layers: 'Land-Cover-Native_conus_year_data',
+            time: '2025-01-01T00:00:00.000Z', // Valid years: 1985-2025
+            format: 'image/png',
+            transparent: true,
+            version: '1.0.0',
+            attribution: 'MRLC / USGS'
         });
 
-        var togglelayers = L.layerGroup([wmsNLCD2016])
+        var wmsNLCD_AK2016 = L.tileLayer.wms('https://www.mrlc.gov/geoserver/mrlc_display/NLCD_2016_Land_Cover_AK/wms', {
+            layers: 'NLCD_2016_Land_Cover_AK',
+            format: 'image/png',
+            transparent: true,
+            version: '1.0.0',
+            attribution: 'MRLC / USGS'
+        });
+
+        var wmsNLCD_HI2001 = L.tileLayer.wms('https://www.mrlc.gov/geoserver/mrlc_display/NLCD_2001_Land_Cover_HI/wms', {
+            layers: 'NLCD_2001_Land_Cover_HI',
+            format: 'image/png',
+            transparent: true,
+            version: '1.0.0',
+            attribution: 'MRLC / USGS'
+        });
+
+        var wmsNLCD_PR2001 = L.tileLayer.wms('https://www.mrlc.gov/geoserver/mrlc_display/NLCD_2001_Land_Cover_PR/wms', {
+            layers: 'NLCD_2001_Land_Cover_PR',
+            format: 'image/png',
+            transparent: true,
+            version: '1.0.0',
+            attribution: 'MRLC / USGS'
+        });
+
+        // We could have all of these within 1-2 toggles, but the loading time increases significantly
+        var togglelayers_annual = L.layerGroup([wmsNLCD_Annual]);
+        var togglelayers_ak = L.layerGroup([wmsNLCD_AK2016]);
+        var togglelayers_hi = L.layerGroup([wmsNLCD_HI2001]);
+        var togglelayers_pr = L.layerGroup([wmsNLCD_PR2001]);
 
         var wmsFlowLine = L.tileLayer.wms('https://hydro.nationalmap.gov/arcgis/services/NHDPlus_HR/MapServer/WMSServer?', {
             layers: "7",
@@ -574,7 +609,10 @@ onDomLoad(function () {
         });
 
         var overlayMaps = {
-            "NLCD": togglelayers,
+            "NLCD (L48 2025)": togglelayers_annual,
+            "NLCD (AK 2016)": togglelayers_ak,
+            "NLCD (HI 2001)": togglelayers_hi,
+            "NLCD (PR 2001)": togglelayers_pr,
             "Flowline - Large Scale": wmsFlowLine,
             "HUC12 Boundaries": wmsHUC12,
             // "Deposition": depositionOverlayGroup
@@ -584,6 +622,8 @@ onDomLoad(function () {
             baseMaps,
             overlayMaps
         ).addTo(map);
+
+        $('.leaflet-control-layers').addClass("text-left");
 
         map.on('layerremove', function (e) {
             if (e.layer.feature !== undefined) { // a parcel polygon was just deleted by the user...
@@ -1693,7 +1733,9 @@ onDomLoad(function () {
                         'value': data
                     }]
                     parcel_info = JSON.stringify(parcel_info)
-                    var parcel_types = ["Air Only", "Water Only", "Land Only", "Land & Air", "Water & Air"]
+                    // At the moment there's no point in having "Air Only" parcels
+                    // with a different shape than "Land Only" and "Water Only"
+                    var parcel_types = ["Land & Air", "Water & Air"]
                     var $select = $("<select class='editableCell form-control form-control-sm parceltype_ddl' name='select' style='display:none'></select>", {})
                     $.each(parcel_types, function (k, v) {
                         var $option = $("<option></option>",
