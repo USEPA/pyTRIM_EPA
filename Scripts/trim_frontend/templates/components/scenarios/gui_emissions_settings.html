@@ -158,7 +158,9 @@
                     LoadingScreen.show('emissions_rendering');
                     loadChemicals().then(function() {
                         renderForm();
-                        $('#chemicals-pills').find('.nav-link').last().click();
+                        $("#chemicals-pills").find('.nav-link').filter(function() {
+                            return $(this).text().trim() === chem;
+                        }).last().click();
                     });
                     LoadingScreen.hide('adding_chemical');
                 });
