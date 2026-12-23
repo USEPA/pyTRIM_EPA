@@ -11,11 +11,15 @@ from flask_security.utils import hash_password
 
 
 def define_superusers(app, security):
+    is_production = (app.config['TRIM_ENV_PROFILE'].lower() not in app.config['LOGIN_ENV_WHITELIST'])
+    if is_production and 'DEFAULT_SUPERUSER' in os.environ:
+        raise RuntimeError(
+            'DEFAULT_SUPERUSER must not be set in production'
+        )
+
     r = security.datastore.find_or_create_role('superuser')
     default_superuser = os.getenv('DEFAULT_SUPERUSER')
-    if default_superuser is None:
-        app.logger.warning('No default superuser specified')
-    else:
+    if default_superuser:
         default_superuser_pwd = os.getenv('DEFAULT_SUPERUSER_PWD', '@dm1nUs3r')
         u = security.datastore.find_user(email=default_superuser)
         pwd = hash_password(default_superuser_pwd)
@@ -217,8 +221,7 @@ def init_auth(app, db, bcrypt, security):
     # For EPA public, flask login needs to be disabled
     @app.before_request
     def disable_security_login():
-        trim_env_profile = os.getenv('TRIM_ENV_PROFILE', 'local').lower()
-        if trim_env_profile not in app.config['LOGIN_ENV_WHITELIST']:
+        if app.config['TRIM_ENV_PROFILE'].lower() not in app.config['LOGIN_ENV_WHITELIST']:
             if request.endpoint == 'security.login':
                 return redirect(url_for('oauth2_login', provider_name='login_gov'))
 

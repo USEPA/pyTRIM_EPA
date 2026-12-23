@@ -16,13 +16,14 @@
 !.elasticbeanstalk/*.cfg.yml
 !.elasticbeanstalk/*.global.yml
 
-iac/output/*
-dev.json
 __pycache__
 .DS_Store
 
 unsynced/
-!/dev.json
 /.idea/
 /.vscode/
 /env/
+
+iac/output/*
+*.pem
+dev.json

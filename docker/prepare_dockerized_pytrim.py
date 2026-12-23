@@ -14,7 +14,24 @@ def get_temp_dir():
     return get_docker_dir() + f"{SEP}temp"
 
 def copy_application_code_to_temp_dir(src_dir, dest_dir):
-    shutil.copytree(src_dir, dest_dir)
+    def ignore_dirs(directory, names):
+        """
+        trim_core/backend/ has a lot of large files that we don't need
+        also __pycache__ just in the interest in reducing size a bit
+        """
+        ignored = set()
+        if "__pycache__" in names and os.path.isdir(os.path.join(directory, "__pycache__")):
+            ignored.add("__pycache__")
+
+        trim_core_dir = os.path.normcase(os.path.abspath(os.path.join(src_dir, "trim_core")))
+        if os.path.normcase(os.path.abspath(directory)) == trim_core_dir:
+            ignored.update(
+                name for name in ("backend", "classic")
+                if name in names and os.path.isdir(os.path.join(directory, name))
+            )
+        return ignored
+
+    shutil.copytree(src_dir, dest_dir, ignore=ignore_dirs)
 
 def remove_temp_dir(dir_path):
     if os.path.exists(dir_path):

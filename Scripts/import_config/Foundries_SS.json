@@ -1,5 +1,0 @@
-{
-    "scenario_name": "Foundries_SS",
-    "directory": "./trim_core/backend/Legacy_Input_Files",
-    "import_rules": "./import_config/default_rules.json"
-}

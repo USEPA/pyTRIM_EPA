@@ -88,7 +88,7 @@ class AppConfig:
     # just needs to be a substr of the environment name
     LOGIN_ENV_WHITELIST = ['local', 'test', 'dev', 'staging']
 
-    TRIM_ENV_PROFILE = os.getenv('TRIM_ENV_PROFILE', 'local')
+    TRIM_ENV_PROFILE = os.getenv('TRIM_ENV_PROFILE', '')
     print(f"LOADED TRIM_ENV_PROFILE: {TRIM_ENV_PROFILE}")
 
 
