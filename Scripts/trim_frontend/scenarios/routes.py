@@ -487,7 +487,7 @@ def copy_scenario():
         ScenarioService.commit()
 
     # return ApiResult({'result': res})
-    return redirect(request.referrer)
+    return redirect(url_for('scenario.view_scenarios'))
 
 
 @scenario_api.route('/api/scenario/delete/', methods=['POST'])
@@ -585,7 +585,7 @@ def delete_scenario():
     finally:
         ScenarioService.commit()
 
-    return redirect(request.referrer)
+    return redirect(url_for('scenario.view_scenarios'))
 
 
 @scenario_api.route('/api/scenario/<int:scenario_id>/metadata/', methods=['GET'])
