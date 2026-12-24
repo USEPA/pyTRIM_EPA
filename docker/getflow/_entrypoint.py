@@ -36,7 +36,6 @@ response = secrets_client.get_secret_value(
     SecretId='pytrim/database/credentials'
 )
 
-loggy(f"secrets response: {response}")
 secret_data = json.loads(response['SecretString'])
 
 engine = os.getenv('DB_ENGINE')
@@ -52,12 +51,6 @@ os.environ["SQLALCHEMY_DATABASE_URI"] = (
     + f"@{os.getenv('DB_HOSTNAME')}:{os.getenv('DB_PORT')}"
     + f"/{os.getenv('DB_NAME')}"
 )
-
-# verify what's in the environment
-# loggy(f"ENVIRONMENT (start):")
-# for key, value in os.environ.items():
-#     loggy(f'{key}: {value}')
-# loggy(f"ENVIRONMENT (end):")
 
 from getflow import run_getflow_v13, run_getflow_v13_for_scenario_id
 from trim_db import ScenarioService, ParameterService
@@ -110,11 +103,6 @@ class DockerGetflowEntryPoint:
         self.task_token = os.getenv(INCOMING_TOKEN_ENV_KEY)
         self.storage_bucket_name = os.getenv(STORAGE_BUCKET_NAME_KEY)
         self.scenario_id = int(os.getenv(SCENARIO_ID_KEY, -1))
-
-        loggy(f"@@@@@@@@@@ ALL ENVIRONMENT START @@@@@@@@@@@@@@")
-        for key, value in os.environ.items():
-            loggy(f'[{key}]: [{value}]')
-        loggy(f"@@@@@@@@@@ ALL ENVIRONMENT END @@@@@@@@@@@@@@")
 
     def get_app_context(self):
         self.app = create_app()
@@ -296,13 +284,7 @@ class DockerGetflowEntryPoint:
         self.get_input_data_from_environment()
 
         loggy(f"uuid for this run is '{self.uuid}'; bucket is '{self.storage_bucket_name}'")
-        """
-        if self.task_token is None or self.something is None:
-            loggy(f"ERROR: unable to find task token ({self.task_token}) or SOMETHING ({self.something}); exiting.")
-            return
-        """
         loggy(f"Found task token '{self.task_token}' and bucket '{self.storage_bucket_name}' from environment")
-
         loggy_safe("App context attempt...")
 
         with self.get_app_context():
