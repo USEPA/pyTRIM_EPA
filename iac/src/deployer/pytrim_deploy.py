@@ -74,6 +74,8 @@ class PyTrimDeployer(object):
     def do_cf_stack_work(self):
         eip_name = self.get_cfg_val("aws.eip_name")
         cert_id = self.get_cfg_val("aws.webserver_certificate_id")
+        flask_secret_key = self.get_cfg_val("aws.flask_secret_key")
+        flask_password_salt = self.get_cfg_val("aws.flask_security_password_salt")
         env_name = self.get_cfg_val("environment_name")
         short_env_profile = self.get_cfg_val("short_env_profile")
         ssh_keypair_name = self.get_cfg_val("aws.ssh_keypair_name")
@@ -129,6 +131,8 @@ class PyTrimDeployer(object):
             "KludgeDoSecret": secret_kludge,
             "ShortEnvironmentProfile": short_env_profile,
             "CidrSegmentVPC": vpc_seg,
+            "FlaskSecretKey": flask_secret_key,
+            "FlaskSecurityPasswordSalt": flask_password_salt,
             "WebServerCertArn": web_server_cert_arn,
             "DatabaseName": self.get_cfg_val("aws.db.dbname"),
             "DatabaseMasterAccountUsername": self.get_cfg_val("aws.db.username"),
