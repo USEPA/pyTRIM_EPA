@@ -329,9 +329,9 @@ window.TRIM = (function(trim) {
         });
     };
 
-    api.getSoilData = function(tillage) {
+    api.getSoilData = function(scenario_id, tillage) {
         var url = api.getUrl('external_api.get_soil_data').replace('/both', '/' + tillage);
-
+        url += "?scenario_id=" + scenario_id
         return AJAX.call({
             url: url
         });

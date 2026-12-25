@@ -1356,6 +1356,7 @@ Resources:
       MasterUserPassword: !Ref DatabaseMasterAccountPassword
       PubliclyAccessible: false
       StorageType: "gp2"
+      StorageEncrypted: true
 
   #
   #
