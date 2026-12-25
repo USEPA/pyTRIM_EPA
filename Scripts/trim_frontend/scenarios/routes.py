@@ -250,7 +250,7 @@ def copy_scenario():
     scenario_id = int(scenario_data['scenario_id'])
     user_id = int(scenario_data['user_id'])
     s = ScenarioService.get(scenario_id)
-    if not current_user.can('view', s):
+    if not current_user.can('view', s) or user_id != current_user.id:
         abort(403)
 
     try:
