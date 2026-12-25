@@ -210,7 +210,6 @@ def get_permissions(scenario_id):
     '/api/scenario/<int:scenario_id>/permissions/', methods=['POST']
 )
 @login_required
-@api.csrf_exempt
 def save_permissions(scenario_id):
     s = ScenarioService.get(scenario_id)
     if not s:

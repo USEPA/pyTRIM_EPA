@@ -35,6 +35,7 @@ window.TRIM = (function(trim) {
         var url = api.getUrl('scenario_api.save_permissions').replace('/0', '/' + scenarioId);
         return AJAX.call({
             method: 'POST',
+            headers: { "X-CSRFToken": api.getCSRF() },
             url: url,
             data: {'permissions': newPermissions},
             json: true
