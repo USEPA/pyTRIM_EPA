@@ -14,15 +14,25 @@ def get_temp_dir():
     return get_docker_dir() + f"{SEP}temp"
 
 def copy_application_code_to_temp_dir(src_dir, dest_dir):
-    shutil.copytree(src_dir, dest_dir)
-    os.makedirs(f"{dest_dir}{SEP}Scripts{SEP}trim_frontend{SEP}external_API{SEP}helpers{SEP}")
-    shutil.copy(f"{src_dir}{SEP}trim_core{SEP}algorithms{SEP}GetFlow{SEP}getflow.py", dest_dir)
-    # shutil.copy(f"{src_dir}{SEP}trim_core{SEP}algorithms{SEP}GetFlow{SEP}USGS_1_n36w083_20220512.tif", dest_dir)
-    # shutil.copy(f"{src_dir}/../unsynced/dynamic_elevation_data.tif", dest_dir)
-    shutil.copy(f"{src_dir}{SEP}trim_frontend{SEP}external_API{SEP}helpers{SEP}convert_to_geojson.py", f"{dest_dir}{SEP}Scripts{SEP}trim_frontend{SEP}external_API{SEP}helpers{SEP}")
+    def ignore_dirs(directory, names):
+        """
+        trim_core/backend/ has a lot of large files that we don't need
+        also __pycache__ just in the interest in reducing size a bit
+        """
+        ignored = set()
+        if "__pycache__" in names and os.path.isdir(os.path.join(directory, "__pycache__")):
+            ignored.add("__pycache__")
 
-    # TEMP ONLY
-    # shutil.copy(f"/Users/38593/Downloads/Durham_Parcels.geojson", dest_dir)
+        trim_core_dir = os.path.normcase(os.path.abspath(os.path.join(src_dir, "trim_core")))
+        if os.path.normcase(os.path.abspath(directory)) == trim_core_dir:
+            ignored.update(
+                name for name in ("backend", "classic")
+                if name in names and os.path.isdir(os.path.join(directory, name))
+            )
+        return ignored
+
+    shutil.copytree(src_dir, dest_dir, ignore=ignore_dirs)
+
 
 def remove_temp_dir(dir_path):
     if os.path.exists(dir_path):
@@ -59,6 +69,7 @@ if __name__ == "__main__":
     copy_application_code_to_temp_dir(f"{proj_base_dir}{SEP}Scripts", temp_dir)
 
 	# copy GIS stuff in
+    shutil.copy(f"{proj_base_dir}{SEP}Scripts{SEP}trim_core{SEP}algorithms{SEP}GetFlow{SEP}getflow.py", temp_dir)
     shutil.copy(f"{proj_base_dir}{SEP}docker{SEP}getflow{SEP}processing_saga_nextgen-1.0.0.zip", temp_dir)
     
 

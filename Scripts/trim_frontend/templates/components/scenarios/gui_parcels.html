@@ -330,28 +330,31 @@ onDomLoad(function () {
 
         if (presignedGeojsonUrl !== undefined) {
             if (responseData.file_metadata?.errors === undefined || responseData.file_metadata?.errors.length == 0) {
-                // fetch the data
-                TRIM.api.hitUrl(presignedGeojsonUrl, function (presignedSuccess, presignedResponse) {
-                    let overlayGridPoints = [];
-                    if (presignedResponse != null) {
-                        for (let i = 0; i < presignedResponse.features.length; i++) {
-                            let el = presignedResponse.features[i];
-                            let point = [el.geometry.coordinates[1], el.geometry.coordinates[0]];
-                            overlayGridPoints.push(point);
-                            let colorForDisplay = "#000000"; // black
-                            var marker = L.circleMarker(point, { pmIgnore: true, radius: .2, stroke: true, color: colorForDisplay }).addTo(receptorOverlayGroup);
-                        }
+                const presignedResponse = responseData.overlay_data;
+                if (!Array.isArray(presignedResponse?.features)) {
+                    alert("Unable to load receptor overlay data.");
+                    return;
+                }
+
+                let overlayGridPoints = [];
+                if (presignedResponse != null) {
+                    for (let i = 0; i < presignedResponse.features.length; i++) {
+                        let el = presignedResponse.features[i];
+                        let point = [el.geometry.coordinates[1], el.geometry.coordinates[0]];
+                        overlayGridPoints.push(point);
+                        let colorForDisplay = "#000000"; // black
+                        var marker = L.circleMarker(point, { pmIgnore: true, radius: .2, stroke: true, color: colorForDisplay }).addTo(receptorOverlayGroup);
                     }
+                }
 
-                    receptorOverlayGroup.on("add", function () { receptorOverlayShowing = true; });
-                    receptorOverlayGroup.on("remove", function () { receptorOverlayShowing = false; });
+                receptorOverlayGroup.on("add", function () { receptorOverlayShowing = true; });
+                receptorOverlayGroup.on("remove", function () { receptorOverlayShowing = false; });
 
-                    // preserve previously selected state after a refresh or regeneration
-                    if (preserveShownState) {
-                        receptorOverlayGroup.addTo(map); // preselects it in the layers control!
-                    }
-                });
-
+                // preserve previously selected state after a refresh or regeneration
+                if (preserveShownState) {
+                    receptorOverlayGroup.addTo(map); // preselects it in the layers control!
+                }
+            
                 mapLayers?.addOverlay(receptorOverlayGroup, "AERMOD Receptors");
             }
             else {
@@ -422,35 +425,37 @@ onDomLoad(function () {
             $("#deposition-overlay-current-file").show();
 
             if (responseData.file_metadata.errors === undefined || responseData.file_metadata.errors.length == 0) {
-                // fetch the data
-                let presignedUrl = responseData.presigned_urls["processed.json"];
+                const presignedResponse = responseData.overlay_data;
+                if (!Array.isArray(presignedResponse?.row_data)) {
+                    errorDisplayArea.text("Unable to load deposition overlay data.");
+                    errorDisplayArea.closest('.row').show();
+                    return;
+                }
+                // the https://stackoverflow.com/questions/10756313/javascript-jquery-map-a-range-of-numbers-to-another-range-of-numbers, with a twist
+                /*
+                function findGradientSlot (number, inMin, inMax, outMin, outMax) {
+                    return Math.round((number - inMin) * (outMax - outMin) /
+                        (inMax - inMin) + outMin);
+                }
+                */
 
-                TRIM.api.hitUrl(presignedUrl, function (presignedSuccess, presignedResponse) {
-                    // the https://stackoverflow.com/questions/10756313/javascript-jquery-map-a-range-of-numbers-to-another-range-of-numbers, with a twist
-                    /*
-                    function findGradientSlot (number, inMin, inMax, outMin, outMax) {
-                        return Math.round((number - inMin) * (outMax - outMin) /
-                            (inMax - inMin) + outMin);
-                    }
-                    */
+                let overlayPolyPoints = [];
+                for (let i = 0; i < presignedResponse.row_data.length; i++) {
+                    let el = presignedResponse.row_data[i];
+                    let point = [el.wgs84_lat, el.wgs84_long];
+                    overlayPolyPoints.push(point);
+                    let colorForDisplay = quartileGradient[el.jenks_bucket];
+                    var marker = L.circleMarker(point, { pmIgnore: true, radius: 1, stroke: true, color: colorForDisplay }).bindPopup(
+                        "Total Depo == " + el.combined_deposition.toExponential()
+                    ).addTo(depositionOverlayGroup);
+                }
 
-                    let overlayPolyPoints = [];
-                    for (let i = 0; i < presignedResponse.row_data.length; i++) {
-                        let el = presignedResponse.row_data[i];
-                        let point = [el.wgs84_lat, el.wgs84_long];
-                        overlayPolyPoints.push(point);
-                        let colorForDisplay = quartileGradient[el.jenks_bucket];
-                        var marker = L.circleMarker(point, { pmIgnore: true, radius: 1, stroke: true, color: colorForDisplay }).bindPopup(
-                            "Total Depo == " + el.combined_deposition.toExponential()
-                        ).addTo(depositionOverlayGroup);
-                    }
+                addDepositionOverlayLegend(responseData.file_metadata.jenks_buckets, quartileGradient);
 
-                    addDepositionOverlayLegend(responseData.file_metadata.jenks_buckets, quartileGradient);
-
-                    depositionOverlayGroup.on("add", function () { $(".leaflet-legend").removeClass("hidden"); });
-                    depositionOverlayGroup.on("remove", function () { $(".leaflet-legend").addClass("hidden"); });
-                    depositionOverlayGroup.addTo(map); // preselects it in the layers control!
-                });
+                depositionOverlayGroup.on("add", function () { $(".leaflet-legend").removeClass("hidden"); });
+                depositionOverlayGroup.on("remove", function () { $(".leaflet-legend").addClass("hidden"); });
+                depositionOverlayGroup.addTo(map); // preselects it in the layers control!
+            
 
                 mapLayers?.addOverlay(depositionOverlayGroup, "Deposition");
             } else {

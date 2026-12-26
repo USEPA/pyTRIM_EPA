@@ -3,26 +3,24 @@ from typing import TypeVar, Generic, Type
 from ..schema import Model
 from ..schema.utils.caching import CacheManager
 
+__all__ = ["db", "GenericService", "PermissionsMixin"]
 
-__all__ = ['db', 'GenericService', 'PermissionsMixin']
 
-
-if os.getenv('TEST_DB_SERVERLESS'):
+if os.getenv("TEST_DB_SERVERLESS"):
     from .engine import DataBase, get_env_db_uri
-    print('-- Connecting to flaskless db')
+
+    print("-- Connecting to flaskless db")
     db = DataBase(get_env_db_uri(), model_base=Model)
 else:
-    print('-- Connecting to flask_sqlalchemy db')
+    print("-- Connecting to flask_sqlalchemy db")
     from flask_sqlalchemy import SQLAlchemy
+
     db = SQLAlchemy(model_class=Model)
 
 
 def make_key(**opts):
     opts = dict(sorted(dict(opts).items()))
-    key = '-'.join([
-        f'{k}={v}'
-        for k, v in dict(opts).items()
-    ])
+    key = "-".join([f"{k}={v}" for k, v in dict(opts).items()])
     return key
 
 
@@ -53,7 +51,7 @@ class ServiceMetaClass(type):
         cls.__cache.clear()  # = {}
 
 
-T = TypeVar('T')
+T = TypeVar("T")
 
 
 class GenericService(Generic[T], metaclass=ServiceMetaClass):
@@ -80,8 +78,8 @@ class GenericService(Generic[T], metaclass=ServiceMetaClass):
 
         for k in list(opts):
             opt = opts.pop(k)
-            if hasattr(opt, 'id') and hasattr(cls.__model__, f'{k}_id'):
-                opts[f'{k}_id'] = opt.id
+            if hasattr(opt, "id") and hasattr(cls.__model__, f"{k}_id"):
+                opts[f"{k}_id"] = opt.id
             else:
                 opts[k] = opt
 
@@ -116,66 +114,47 @@ class GenericService(Generic[T], metaclass=ServiceMetaClass):
             if kwargs:
                 model_query = model_query.filter_by(**kwargs)
             models = model_query.all()
-                # cls.cache(key, models)
+            # cls.cache(key, models)
         # ret = cls.cached(key) or []
         ret = models
         if isinstance(ret, cls.__model__):
             ret = [ret]
 
         with cls.db.session.no_autoflush:
-            ret = [
-                x if (x in cls.db.session) else cls.db.session.merge(x)
-                for x in ret
-            ]
+            ret = [x if (x in cls.db.session) else cls.db.session.merge(x) for x in ret]
         return ret
 
     @classmethod
     def get(cls, model_id=None, **kwargs):
-        ret = None
-        query_options = kwargs.pop('query_options', None)
+        query_options = kwargs.pop("query_options", None)
         if model_id is not None:
-            if not isinstance(model_id, int):
-                try:
-                    model_id = int(model_id)
-                except Exception:
-                    raise TypeError(
-                        '"model_id" must be of type int,'
-                        f' not {model_id.__class__.__name__}'
-                    )
-            if model_id > 0:
-                # if not cls.cached(model_id):
-                with cls.db.session.no_autoflush:
-                    q = cls.db.session.query(cls.__model__)
-                    if query_options is not None:
-                        q = q.options(query_options)
-                    model = q.get(
-                        model_id
-                    )
-                    # cls.cache(model_id, model)
-                # ret = cls.cached(model_id)
-                ret = model
-        elif kwargs:
-            models = cls.get_all(**kwargs)
-            models.append(None)
-            ret = models[0]
+            try:
+                model_id = int(model_id)
+            except Exception:
+                raise TypeError(f'"model_id" must be of type int, not {model_id.__class__.__name__}')
 
-        if ret:
-            with cls.db.session.no_autoflush:
-                if ret not in cls.db.session:
-                    ret = cls.db.session.merge(ret)
-        return ret
+            if model_id <= 0:
+                return None
+            kwargs["id"] = model_id
+
+        if not kwargs:
+            return None
+
+        with cls.db.session.no_autoflush:
+            query = cls.db.session.query(cls.__model__)
+            if query_options is not None:
+                query = query.options(query_options)
+            return query.filter_by(**kwargs).first()
 
     @classmethod
     def get_or_create(cls, model_id=None, no_commit=False, **kwargs):
-        check_unique = kwargs.pop('check_unique', False)
-        create_kwargs = kwargs.pop('create_kwargs', None)
+        check_unique = kwargs.pop("check_unique", False)
+        create_kwargs = kwargs.pop("create_kwargs", None)
         model = cls.get(model_id=model_id, **kwargs)
         if model is None:
             if create_kwargs:
                 kwargs.update(create_kwargs)
-            model = cls.create(
-                no_commit=no_commit, check_unique=check_unique, **kwargs
-            )
+            model = cls.create(no_commit=no_commit, check_unique=check_unique, **kwargs)
         with cls.db.session.no_autoflush:
             if model not in cls.db.session:
                 model = cls.db.session.merge(model)
@@ -191,9 +170,7 @@ class GenericService(Generic[T], metaclass=ServiceMetaClass):
         for model in models:
             if not isinstance(model, cls.__model__):
                 raise TypeError(
-                    '"model" must be of type'
-                    f' {cls.__model__.__class__.__name__},'
-                    f' not {model.__class__.__name__}'
+                    '"model" must be of type' f" {cls.__model__.__class__.__name__}," f" not {model.__class__.__name__}"
                 )
             if model in cls.db.session:
                 cls.db.session.expunge(model)
@@ -212,8 +189,8 @@ class GenericService(Generic[T], metaclass=ServiceMetaClass):
         else:
             raise TypeError(
                 '"model_or_id" must be of type int'
-                f' or {cls.__model__.__class__.__name__},'
-                f' not {model_or_id.__class__.__name__}'
+                f" or {cls.__model__.__class__.__name__},"
+                f" not {model_or_id.__class__.__name__}"
             )
 
         cls.db.session.delete(model)
@@ -227,10 +204,8 @@ class GenericService(Generic[T], metaclass=ServiceMetaClass):
 class PermissionsMixin:
     @classmethod
     def grant(cls, model, user, permission, no_commit=False):
-        if not hasattr(model, 'grant'):
-            raise TypeError(
-                f'{model.__class__.__qualname__} does not support permissions'
-            )
+        if not hasattr(model, "grant"):
+            raise TypeError(f"{model.__class__.__qualname__} does not support permissions")
         model.grant(user, permission)
         cls.db.session.add(model)
         if not no_commit and cls.auto_commit:
@@ -238,10 +213,8 @@ class PermissionsMixin:
 
     @classmethod
     def revoke(cls, model, user, permission=None, no_commit=False):
-        if not hasattr(model, 'grant'):
-            raise TypeError(
-                f'{model.__class__.__qualname__} does not support permissions'
-            )
+        if not hasattr(model, "grant"):
+            raise TypeError(f"{model.__class__.__qualname__} does not support permissions")
         model.revoke(user, permission=permission)
         cls.db.session.add(model)
         if not no_commit and cls.auto_commit:
@@ -249,6 +222,4 @@ class PermissionsMixin:
 
     @classmethod
     def clear_permissions(cls, model, except_for=[]):
-        model._permissions = [  # Clear existing permissions
-            x for x in model._permissions if x.user_id in except_for
-        ]
+        model._permissions = [x for x in model._permissions if x.user_id in except_for]  # Clear existing permissions

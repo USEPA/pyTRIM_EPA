@@ -739,7 +739,7 @@ def update_soil_from_api(s, logger):
 
     if not s.parcels:
         return
-    
+
     parcels = {}
     parcel_layers = {}
     parcel_tillage = {}
@@ -776,3 +776,82 @@ def update_soil_from_api(s, logger):
         calculate_layer_vals(pcl, soil_data, "gw")
 
     return "\n".join(errors)
+
+
+def delete_scenario_contents(s, logger):
+    # Delete compartment custom parameters
+    for cmp in s.compartments:
+        for cmp_par_name, cmp_par in cmp.parameters.items():
+            if isinstance(cmp_par, CustomParameter):
+                ParameterService.delete(cmp_par)
+                logger.info(f"Deleted custom par {cmp_par_name} for {cmp.name}...")
+
+    # Delete chemical custom parameters
+    for sc in s.chemicals:
+        sc.current_scenario(s)
+        # TODO: Currently the chemical parameters are not correctly acquired with sc.parameters (it gets the first
+        #  custom parameter from the list of custom parameters for that parameter definition. That is the parameter
+        #  for a different scenario!!! Apparently, setting current scenario for the chemical does not help to get
+        #  desired custom parameter belonging to the correct scenario...
+        for c_par_name, c_par in sc.parameters.items():
+            if isinstance(c_par, CustomParameter):
+                # NOTE: below is a workaround for the chemical.current_scenario problem described above
+                par = ParameterService.get(
+                    scenario_id=s.id, definition_id=c_par.definition.id, requirements=f"(self.id == {sc.id})"
+                )
+                if par:
+                    ParameterService.delete(par)
+                    logger.info(f"Deleted chemical custom par {par.definition.name} for {sc.name}...")
+
+        # Remove the scenario chemical
+        s.chemicals.remove(sc)
+        # ScenarioService.commit()
+
+    # Delete scenario custom parameters
+    for s_par_name, s_par in s.parameters.items():
+        if isinstance(s_par, CustomParameter) and s_par.scenario.id == s.id:
+            ParameterService.delete(s_par)
+            logger.info(f"Deleted scenario custom par {s_par_name} for {s.name}...")
+    # ParameterService.commit()
+
+    # Delete all parcels and contents
+    for parcel in s.parcels:
+        for c in parcel.compartments:
+            # Delete Links
+            comp_id = c.id
+            lr = CompartmentService.links.get_all(receiver_id=comp_id)
+            ls = CompartmentService.links.get_all(sender_id=comp_id)
+            for lnk_r in lr:
+                CompartmentService.links.delete(lnk_r)
+            for lnk_s in ls:
+                CompartmentService.links.delete(lnk_s)
+
+            # Delete Compartments
+            CompartmentService.delete(c, False)
+
+        # Delete volume elements
+        for ve in parcel.volume_elements:
+            VolumeElementService.delete(ve, False)
+
+        # Delete some custom parameters that may be left behind for this scenario
+        # (they may be for domains other than compartment)
+        scen_custom_params = [p for p in ParameterService.get_all() if p.scenario.id == s.id]
+        for s_cp in scen_custom_params:
+            ParameterService.delete(s_cp)
+
+        # Delete parcel
+        ParcelService.delete(parcel.id)
+        logger.info(f"Deleted parcel {parcel.name} for {s.name}...")
+    # ParcelService.commit()
+
+    # Delete scenario Proc info
+    s_proc = [sp for sp in s.proc_status]
+    if len(s_proc) > 0:
+        for sp in s_proc:
+            logger.info(f"Deleted result {sp.id} for {s.name}...")
+            ScenarioService.db.session.delete(sp)
+
+    # Delete scenario
+    ScenarioService.delete(s.id)
+    ScenarioService.commit()
+    logger.info(f"Deleted scenario {s.name}...")

@@ -304,7 +304,7 @@
                 handleUsdaPolling();
                 TRIM.store.currentScenario.erosion_usda_interval_id = setInterval(handleUsdaPolling, 3000);
 
-                TRIM.api.getSoilData('notill').on('load', function() {
+                TRIM.api.getSoilData(TRIM.store.currentScenario.id, 'notill').on('load', function() {
                     try{
                         clearInterval(TRIM.store.currentScenario.erosion_usda_interval_id);
                         updateUsdaSoilData(JSON.parse(this.responseText));

@@ -210,7 +210,6 @@ def get_permissions(scenario_id):
     '/api/scenario/<int:scenario_id>/permissions/', methods=['POST']
 )
 @login_required
-@api.csrf_exempt
 def save_permissions(scenario_id):
     s = ScenarioService.get(scenario_id)
     if not s:
@@ -251,7 +250,7 @@ def copy_scenario():
     scenario_id = int(scenario_data['scenario_id'])
     user_id = int(scenario_data['user_id'])
     s = ScenarioService.get(scenario_id)
-    if not current_user.can('view', s):
+    if not current_user.can('view', s) or user_id != current_user.id:
         abort(403)
 
     try:
@@ -487,7 +486,7 @@ def copy_scenario():
         ScenarioService.commit()
 
     # return ApiResult({'result': res})
-    return redirect(request.referrer)
+    return redirect(url_for('scenario.view_scenarios'))
 
 
 @scenario_api.route('/api/scenario/delete/', methods=['POST'])
@@ -504,88 +503,12 @@ def delete_scenario():
         abort(403)
 
     try:
-        # Delete compartment custom parameters
-        for cmp in s.compartments:
-            for cmp_par_name, cmp_par in cmp.parameters.items():
-                if isinstance(cmp_par, CustomParameter):
-                    ParameterService.delete(cmp_par)
-                    logger.info(f'Deleted custom par {cmp_par_name} for {cmp.name}...')
-
-        # Delete chemical custom parameters
-        for sc in s.chemicals:
-            sc.current_scenario(s)
-            # TODO: Currently the chemical parameters are not correctly acquired with sc.parameters (it gets the first
-            #  custom parameter from the list of custom parameters for that parameter definition. That is the parameter
-            #  for a different scenario!!! Apparently, setting current scenario for the chemical does not help to get
-            #  desired custom parameter belonging to the correct scenario...
-            for c_par_name, c_par in sc.parameters.items():
-                if isinstance(c_par, CustomParameter):
-                    # NOTE: below is a workaround for the chemical.current_scenario problem described above
-                    par = ParameterService.get(scenario_id=s.id, definition_id=c_par.definition.id,
-                                               requirements=f'(self.id == {sc.id})')
-                    if par:
-                        ParameterService.delete(par)
-                        logger.info(f'Deleted chemical custom par {par.definition.name} for {sc.name}...')
-
-            # Remove the scenario chemical
-            s.chemicals.remove(sc)
-            # ScenarioService.commit()
-
-        # Delete scenario custom parameters
-        for s_par_name, s_par in s.parameters.items():
-            if isinstance(s_par, CustomParameter) and s_par.scenario.id == s.id:
-                ParameterService.delete(s_par)
-                logger.info(f'Deleted scenario custom par {s_par_name} for {s.name}...')
-        # ParameterService.commit()
-
-        # Delete all parcels and contents
-        for parcel in s.parcels:
-            for c in parcel.compartments:
-                # Delete Links
-                comp_id = c.id
-                lr = CompartmentService.links.get_all(receiver_id=comp_id)
-                ls = CompartmentService.links.get_all(sender_id=comp_id)
-                for lnk_r in lr:
-                    CompartmentService.links.delete(lnk_r)
-                for lnk_s in ls:
-                    CompartmentService.links.delete(lnk_s)
-
-                # Delete Compartments
-                CompartmentService.delete(c, False)
-
-            # Delete volume elements
-            for ve in parcel.volume_elements:
-                VolumeElementService.delete(ve, False)
-
-            # Delete some custom parameters that may be left behind for this scenario
-            # (they may be for domains other than compartment)
-            scen_custom_params = [p for p in ParameterService.get_all() if p.scenario.id == s.id]
-            for s_cp in scen_custom_params:
-                ParameterService.delete(s_cp)
-
-            # Delete parcel
-            ParcelService.delete(parcel.id)
-            logger.info(f'Deleted parcel {parcel.name} for {s.name}...')
-        # ParcelService.commit()
-
-        # Delete scenario Proc info
-        s_proc = [sp for sp in s.proc_status]
-        if len(s_proc) > 0:
-            for sp in s_proc:
-                logger.info(f'Deleted result {sp.id} for {s.name}...')
-                ScenarioService.db.session.delete(sp)
-
-        # Delete scenario
-        ScenarioService.delete(s.id)
-        logger.info(f'Deleted scenario {s.name}...')
-        # ScenarioService.commit()
+        delete_scenario_contents(s, logger)
     except Exception as e:
         print(e)
         raise ApiException(f"Failed to delete scenario {s}: {e}")
-    finally:
-        ScenarioService.commit()
 
-    return redirect(request.referrer)
+    return redirect(url_for('scenario.view_scenarios'))
 
 
 @scenario_api.route('/api/scenario/<int:scenario_id>/metadata/', methods=['GET'])
@@ -862,11 +785,20 @@ def run_getflow(scenario_id):
 
     logger.info(f"Scenario={s} (id={scenario_id}) :: ENV={trim_env_profile}")
     try:
+        metadata = ScenarioService.get_metadata(scenario_id)
+        if "getflow_execution_arn" in metadata:
+            del metadata["getflow_execution_arn"]
+            ParameterService.commit()
+        
         state_machine_arn = os.environ.get("TRIM_DOCKERIZED_GETFLOW_STATEMACHINE_ARN")
         if state_machine_arn is not None:
             sfn_input = {"scenarioId": str(scenario_id), "generateFakeResults": "false"}
             execution_arn = StepfnxHelper().start_stepfnx_execution(state_machine_arn, sfn_input)
-            data_resp = { "executionArn": execution_arn }
+
+            metadata["getflow_execution_arn"] = execution_arn
+            ParameterService.commit()
+
+            data_resp = {}
         else:
             data_resp = { "error": "Missing required envrionment variable to run GetFlow" }
     except Exception as e:
@@ -877,14 +809,20 @@ def run_getflow(scenario_id):
 
 
 @scenario_api.route(
-    '/api/getflow_stepfxn_check', methods=['POST']
+    '/api/getflow_stepfxn_check', methods=['GET']
 )
 @login_required
 def check_getflow_status():
-    execution_arn = request.form.to_dict().get("arn")
+    scenario_id = int(request.args.get("scenario_id"))
+    scen = ScenarioService.get(scenario_id)
+    if not current_user.can('view', scen):
+        abort(403)
+
+    metadata = ScenarioService.get_metadata(scenario_id)
+    execution_arn = metadata.get("getflow_execution_arn")
     try:
         if execution_arn is None:
-            data_resp = {"error": "no execution arn supplied"}
+            data_resp = {"error": "No execution arn supplied"}
         else:
             data_resp = StepfnxHelper(execution_arn).get_stepfnx_status()
     except Exception as e:

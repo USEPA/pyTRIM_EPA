@@ -35,6 +35,7 @@ window.TRIM = (function(trim) {
         var url = api.getUrl('scenario_api.save_permissions').replace('/0', '/' + scenarioId);
         return AJAX.call({
             method: 'POST',
+            headers: { "X-CSRFToken": api.getCSRF() },
             url: url,
             data: {'permissions': newPermissions},
             json: true
@@ -329,9 +330,9 @@ window.TRIM = (function(trim) {
         });
     };
 
-    api.getSoilData = function(tillage) {
+    api.getSoilData = function(scenario_id, tillage) {
         var url = api.getUrl('external_api.get_soil_data').replace('/both', '/' + tillage);
-
+        url += "?scenario_id=" + scenario_id
         return AJAX.call({
             url: url
         });
@@ -382,14 +383,13 @@ window.TRIM = (function(trim) {
         });
     };
 
-	api.checkGetflowStatus = function(execution_arn, callback_fxn) {
+	api.checkGetflowStatus = function(scenario_id, callback_fxn) {
         let url = api.getUrl('general_api.getflow_stepfxn_check');
-        let data = makeFormData({type: "data", name: "arn", value: execution_arn})
+        url += "?scenario_id=" + scenario_id;
 
         return AJAX.call({
-            method: 'POST',
+            method: 'GET',
             url: url,
-            data: data,
             callback: callback_fxn
         });
 	}

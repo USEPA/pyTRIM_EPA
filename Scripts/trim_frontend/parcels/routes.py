@@ -124,8 +124,10 @@ def update_parcel(id, scenario_id):
     logger = make_logger('parcels_api_update')
 
     try:
-        p = ParcelService.get(id)
-        if p.scenario.id != s.id:
+        p = ParcelService.get(id=id, scenario_id=scenario_id)
+        if p is None:
+            abort(404)
+        elif p.scenario.id != s.id:
             raise ApiException('Unknown Parcel')
         parcels_data = request.form.to_dict()
         fields = request.form.getlist('field') or []  # Can set more than one field
@@ -158,7 +160,9 @@ def delete_parcel(id, scenario_id):
         abort(403)
     logger = make_logger('parcels_api_delete')
     try:
-        p = ParcelService.get(id)
+        p = ParcelService.get(id=id, scenario_id=scenario_id)
+        if p is None:
+            abort(404)
         if p.scenario.id != s.id:
             return ApiException('Unknown Parcel')
         # Delete Contents

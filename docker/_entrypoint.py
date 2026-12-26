@@ -27,7 +27,6 @@ response = secrets_client.get_secret_value(
     SecretId='pytrim/database/credentials'
 )
 
-loggy(f"secrets response: {response}")
 secret_data = json.loads(response['SecretString'])
 
 engine = os.getenv('DB_ENGINE')
@@ -44,14 +43,6 @@ os.environ["SQLALCHEMY_DATABASE_URI"] = (
     + f"/{os.getenv('DB_NAME')}"
 )
 
-
-"""
-# verify what's in the environment
-loggy(f"ENVIRONMENT (start):")
-for key, value in os.environ.items():
-    loggy(f'{key}: {value}')
-loggy(f"ENVIRONMENT (end):")
-"""
 
 loggy(f"QUICK SHIM END!")
 
@@ -109,16 +100,6 @@ class DockerEntryPoint:
     def __init__(self):
         loggy(f"DockerEntryPoint.__init__()")
 
-    """
-    def loggy_environment(self):
-        loggy("##### FULL ENVIRONMENT (START) #####")
-        for key in os.environ:
-            loggy(f"\t'{key}' == '{os.environ[key]}'")
-        loggy("##### FULL ENVIRONMENT (END) #####")
-        loggy(f"just the tasktoken ({INCOMING_TOKEN_ENV_KEY}): '{os.getenv(INCOMING_TOKEN_ENV_KEY)}'")
-        loggy(f"just the scenarioid ({SCENARIO_ID_KEY}): '{os.getenv(SCENARIO_ID_KEY)}'")
-    """
-
     def attempt_task_conclusion(self, output_data):
         loggy(f"Attemping task conclusion iwth '{self.task_token}' / {output_data}...")
         try:
@@ -149,24 +130,6 @@ class DockerEntryPoint:
 
     def get_app_context(self):
         self.app = create_app()
-
-        # tested this -- but didn't actually need it; in fact it's actually harmful (sets up
-        # the listeners and all that, when all I need is like database connectivity)
-        # loggy(f"Launching internal Flask app ({self.app})...")
-        # self.app.run(port=6060)
-        # loggy(f"launched!")
-        """
-        # testing - this works!
-        with self.app.app_context():
-                loggy(f"{dt.now()}: App context established!")
-                s = ScenarioService.get(self.scenario_id)
-
-                if s is None:
-                    loggy(f"{dt.now()}: ERROR: unable to find scenario with id {self.scenario_id}; exiting.")
-                    return
-                else:
-                    loggy(f"{dt.now()}: Loaded scenario {s.id} ({s.name}): {s.description}")
-        """
         return self.app.app_context()
 
     # basically a ripoff of run_result_scenario in trim_frontend/scenarios/routes.py

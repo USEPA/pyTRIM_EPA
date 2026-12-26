@@ -8,8 +8,8 @@ import traceback
 import subprocess
 import pint
 
-from flask import Blueprint, request
-from flask_security import login_required
+from flask import Blueprint, request, abort
+from flask_security import login_required, current_user
 from flask_api import ApiException, ApiResult
 from trim_frontend import api
 from ..utils.logging import make_logger
@@ -31,10 +31,11 @@ def get_soil_data(tillage):
     logger = make_logger('external_api_call')
     logger.info(f"Compiling parcel soil data")
     try:
-        from_url = request.referrer
-        this_scenario_id = int(re.findall('/scenario/(\d+)/', from_url)[0])
+        this_scenario_id = int(request.args.get("scenario_id"))
         if not this_scenario_id:
             raise ApiException("No Scenario defined")
+        elif not current_user.can("edit", ScenarioService.get(this_scenario_id)):
+            abort(403)
 
         p = ParcelService.get_all(scenario_id=this_scenario_id)
         parcels = {}
@@ -78,7 +79,7 @@ def get_soil_data(tillage):
     metadata = ScenarioService.get_metadata(this_scenario_id)
     metadata["erosion_usda"] = True
     ParameterService.commit()
-    
+
     return result_soil_data_json
 
 

@@ -88,19 +88,19 @@ class AppConfig:
     # just needs to be a substr of the environment name
     LOGIN_ENV_WHITELIST = ['local', 'test', 'dev', 'staging']
 
-    TRIM_ENV_PROFILE = os.getenv('TRIM_ENV_PROFILE', 'local')
+    TRIM_ENV_PROFILE = os.getenv('TRIM_ENV_PROFILE', '')
     print(f"LOADED TRIM_ENV_PROFILE: {TRIM_ENV_PROFILE}")
 
 
 class ProdConfig(AppConfig):
     ENVIRONMENT_TYPE = 'production'
-    SECRET_KEY = os.getenv('SECRET_KEY', '')
-    SECURITY_PASSWORD_SALT = os.getenv('SECURITY_PASSWORD_SALT', '')
+    SECRET_KEY = os.getenv('SECRET_KEY')
+    SECURITY_PASSWORD_SALT = os.getenv('SECURITY_PASSWORD_SALT')
 
 
 class DevConfig(AppConfig):
-    SECRET_KEY = os.getenv('SECRET_KEY', 'dcf917c34aec178987494a853bffa479')
-    SECURITY_PASSWORD_SALT = os.getenv('SECURITY_PASSWORD_SALT', '63794d1ad76d968f74aec38445')
+    SECRET_KEY = os.getenv('SECRET_KEY')
+    SECURITY_PASSWORD_SALT = os.getenv('SECURITY_PASSWORD_SALT')
     # SQLALCHEMY_ECHO = True
 
 

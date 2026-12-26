@@ -203,6 +203,12 @@ Parameters:
     Type: String
     # default dev one for testing
     Default: "arn:aws:acm:us-east-1:426714360284:certificate/6f39535c-f167-4048-9304-6af9803a2498"
+  FlaskSecretKey:
+    Description: 'Flask SECRET_KEY'
+    Type: String
+  FlaskSecurityPasswordSalt:
+    Description: 'Flask SECURITY_PASSWORD_SALT'
+    Type: String
   WebTierMinNumOfInstances:
     Description: 'minimum # of instances in the web tier'
     Type: Number
@@ -536,26 +542,51 @@ Resources:
     Properties:
       BucketName: !Sub '${EnvironmentName}-model-run-storage-bucket'
       AccessControl: Private
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
 
   GetFlowOutputStorageBucket:
     Type: AWS::S3::Bucket
     Properties:
       BucketName: !Sub '${EnvironmentName}-getflow-storage-bucket'
       AccessControl: Private
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
 
   ScenarioMiscFileBucket:
     Type: AWS::S3::Bucket
     Properties:
       BucketName: !Sub '${EnvironmentName}-scenario-miscfiles-bucket'
       AccessControl: Private
-      CorsConfiguration:
-        CorsRules:
-          - AllowedHeaders:
-              - '*'
-            AllowedMethods:
-              - GET
-            AllowedOrigins:
-              - '*'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
 
   ## BASIC VPC CONFIGURATION
   Vpc:
@@ -757,7 +788,6 @@ Resources:
   ## IAM
 
   # this is the role the script running within the Docker container runs as...
-  # TODO NOT IN USE?!
   DockerRuntimeAssumedRole:
     Type: AWS::IAM::Role
     Properties:
@@ -797,19 +827,27 @@ Resources:
               - Effect: "Allow"
                 Action: "secretsmanager:*"
                 Resource: "*"
-              - Effect: "Allow"
-                Action: "states:*"
-                Resource: !Ref DockerStateMachineWrapperModelRun
-              - Effect: "Allow"
-                Action: "states:*"
-                Resource: !Ref DockerStateMachineWrapperGetFlow
-              - Effect: "Allow"
-                Action: "states:DescribeExecution"
-                Resource: "*"
-                # Resource is like: arn:aws:states:us-east-1:426714360284:execution:DockerStateMachineWrapperModelRun-6igLbCu7FQcL:70e6b149-0e1d-4f43-b689-bdeda0d30f96 but I can't get wildcards working, so for now allow all.
-              - Effect: "Allow"
-                Action: "states:GetExecutionHistory"
-                Resource: "*"
+              - Effect: Allow
+                Action:
+                  - "states:*"
+                Resource:
+                  - !Ref DockerStateMachineWrapperModelRun
+                  - !Ref DockerStateMachineWrapperGetFlow
+              - Effect: Allow
+                Action:
+                  - states:DescribeExecution
+                  - states:GetExecutionHistory
+                Resource:
+                  - !Sub
+                    - 'arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:execution:${MachineName}:*'
+                    - MachineName: !Select
+                        - 6
+                        - !Split [':', !Ref DockerStateMachineWrapperModelRun]
+                  - !Sub
+                    - 'arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:execution:${MachineName}:*'
+                    - MachineName: !Select
+                        - 6
+                        - !Split [':', !Ref DockerStateMachineWrapperGetFlow]
               - Effect: "Allow"
                 Action: "ecs:DescribeTaskDefinition"
                 Resource: "*"
@@ -1007,7 +1045,6 @@ Resources:
                       - '/*'
     
   # this is the role the step function assumes when running...
-  # TODO NOT IN USE?!?!?!
   StepFunctionAssumedRole:
     Type: AWS::IAM::Role
     Properties:
@@ -1325,6 +1362,7 @@ Resources:
       MasterUserPassword: !Ref DatabaseMasterAccountPassword
       PubliclyAccessible: false
       StorageType: "gp2"
+      StorageEncrypted: true
 
   #
   #
@@ -1489,11 +1527,11 @@ Resources:
         -
           Namespace: 'aws:elasticbeanstalk:application:environment'
           OptionName: SECRET_KEY
-          Value: xxxxfromcf
+          Value: !Ref FlaskSecretKey
         -
           Namespace: 'aws:elasticbeanstalk:application:environment'
           OptionName: SECURITY_PASSWORD_SALT
-          Value: 63794d1ad76d968f74aec38445
+          Value: !Ref FlaskSecurityPasswordSalt
         -
           # I can't get this setting to work...
           Namespace: 'aws:elasticbeanstalk:environment:process:default'

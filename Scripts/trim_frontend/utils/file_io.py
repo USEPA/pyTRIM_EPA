@@ -501,7 +501,6 @@ class MiscAssociatedFileDepositionOverlay(MiscAssociatedFileVariety):
         return []  # ["original.plt"]
 
 
-
 class MiscAssociatedFileAERMODGeneratedReceptors(MiscAssociatedFileVariety):
     MIME_TYPE = "application/geojson"
     STORAGE_EXTENSION = "geojson"
@@ -753,6 +752,37 @@ def associated_file_helper(scenario_id, misc_file_type: str, operation: str, fil
             rv["file_metadata"] = file_metadata
         else:
             rv["file_metadata"] = None
+
+        # To skip dealing with CORS rules, just parse stored json here rather than
+        # hitting the presigned url in the frontend
+        rv["overlay_data"] = None
+        try:
+            overlay_files = {
+                "deposition_overlay": "processed.json",
+                "generated_aermod_receptors": "data.geojson",
+            }
+            overlay_filename = overlay_files.get(misc_file_type)
+            if overlay_filename is not None and file_metadata is not None:
+                overlay_key = f"{scenario_id}/{misc_file_type}/{overlay_filename}"
+
+                if is_local:
+                    overlay_path = Path(file_storage_location) / overlay_key
+                    with overlay_path.open("r", encoding="utf-8") as f:
+                        rv["overlay_data"] = json.load(f)
+                else:
+                    response = s3_client.get_object(
+                        Bucket=file_storage_bucket,
+                        Key=overlay_key,
+                    )
+                    body = response["Body"]
+                    try:
+                        rv["overlay_data"] = json.loads(body.read())
+                    finally:
+                        body.close()
+        except Exception:
+            import traceback
+            traceback.print_exc()
+            raise
 
         # now make presigned urls
         rv["presigned_urls"] = {}
