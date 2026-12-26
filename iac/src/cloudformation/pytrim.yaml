@@ -1128,12 +1128,6 @@ Resources:
               "awslogs-stream-prefix": "ecs"
 
           Name: "pytrim_runmodel_container"
-          PortMappings: 
-            - Name: "pytrim_runmodel_container-80-tcp"
-              ContainerPort: 80
-              HostPort: 80
-              Protocol: "tcp"
-              AppProtocol: "http"
       ExecutionRoleArn: !GetAtt DockerTaskExecutionRole.Arn
       Family: !Sub '${EnvironmentName}-runmodel_taskdef_family'
       NetworkMode: "awsvpc"
@@ -1187,12 +1181,6 @@ Resources:
               "awslogs-stream-prefix": "ecs"
 
           Name: "pytrim_getflow_container"
-          PortMappings: 
-            - Name: "pytrim_getflow_container-80-tcp"
-              ContainerPort: 80
-              HostPort: 80
-              Protocol: "tcp"
-              AppProtocol: "http"
       ExecutionRoleArn: !GetAtt DockerTaskExecutionRole.Arn
       Family: !Sub '${EnvironmentName}-getflow_taskdef_family'
       NetworkMode: "awsvpc"
@@ -1215,13 +1203,6 @@ Resources:
         - Key: Name
           Value: !Sub '${EnvironmentName}-secgrp-statemachine'
       VpcId: !Ref Vpc
-      SecurityGroupIngress:
-        -
-          CidrIp: '0.0.0.0/0'
-          Description: !Sub 'incoming access for the statemachine on ${EnvironmentName}'
-          FromPort: 0
-          ToPort: 65535
-          IpProtocol: "tcp"
       SecurityGroupEgress:
         -
           CidrIp: '0.0.0.0/0'
