@@ -785,11 +785,20 @@ def run_getflow(scenario_id):
 
     logger.info(f"Scenario={s} (id={scenario_id}) :: ENV={trim_env_profile}")
     try:
+        metadata = ScenarioService.get_metadata(scenario_id)
+        if "getflow_execution_arn" in metadata:
+            del metadata["getflow_execution_arn"]
+            ParameterService.commit()
+        
         state_machine_arn = os.environ.get("TRIM_DOCKERIZED_GETFLOW_STATEMACHINE_ARN")
         if state_machine_arn is not None:
             sfn_input = {"scenarioId": str(scenario_id), "generateFakeResults": "false"}
             execution_arn = StepfnxHelper().start_stepfnx_execution(state_machine_arn, sfn_input)
-            data_resp = { "executionArn": execution_arn }
+
+            metadata["getflow_execution_arn"] = execution_arn
+            ParameterService.commit()
+
+            data_resp = {}
         else:
             data_resp = { "error": "Missing required envrionment variable to run GetFlow" }
     except Exception as e:
@@ -800,14 +809,20 @@ def run_getflow(scenario_id):
 
 
 @scenario_api.route(
-    '/api/getflow_stepfxn_check', methods=['POST']
+    '/api/getflow_stepfxn_check', methods=['GET']
 )
 @login_required
 def check_getflow_status():
-    execution_arn = request.form.to_dict().get("arn")
+    scenario_id = int(request.args.get("scenario_id"))
+    scen = ScenarioService.get(scenario_id)
+    if not current_user.can('view', scen):
+        abort(403)
+
+    metadata = ScenarioService.get_metadata(scenario_id)
+    execution_arn = metadata.get("getflow_execution_arn")
     try:
         if execution_arn is None:
-            data_resp = {"error": "no execution arn supplied"}
+            data_resp = {"error": "No execution arn supplied"}
         else:
             data_resp = StepfnxHelper(execution_arn).get_stepfnx_status()
     except Exception as e:

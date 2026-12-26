@@ -366,7 +366,6 @@
             let getflowStatusAlert = getflowStatusRow.find('.alert');
 
             // setup the code for polling
-            let executionArn = "";
             let keepCheckingId = -1;
             TRIM.store.currentScenario.getflow_timestamp = new Date().getTime();
 
@@ -402,7 +401,7 @@
 
             // polling function
             let keepChecking = function () {
-                TRIM.api.checkGetflowStatus(executionArn, function (success, data) {
+                TRIM.api.checkGetflowStatus(TRIM.store.currentScenario.id, function (success, data) {
                     console.log(data);
 
                     getflowStatusAlert.html("");
@@ -410,7 +409,14 @@
                         return (className.match(/(^|\s)alert-\S+/g) || []).join(' ');
                     });
 
-                    if (data.status == "SUCCEEDED") {
+                    if (data.error) {
+                        getflowStatusAlert.addClass("alert-danger");
+                        getflowStatusAlert.html(`<b>Error polling Getflow:</b> ${data.error}`);
+                        clearInterval(keepCheckingId);
+                        toggleBtnState(false);
+                        getflowStatusRow.show();
+                    }
+                    else if (data.status == "SUCCEEDED") {
                         getflowStatusAlert.html("<b>Run complete!</b>");
                         clearInterval(keepCheckingId);
                         toggleBtnState(false);
@@ -452,11 +458,6 @@
 
             console.log("getflow kickoff (gui_surface_runoff.html)!");
             TRIM.api.runGetFlow(TRIM.store.currentScenario.id, function (success, data) {
-                // console.log(data)
-                executionArn = data["executionArn"];
-                // console.log("start polling for '" + executionArn + "'")
-                console.log('start polling getflow ...') // don't log the actual ARN in production
-
                 if (data.error) {
                     getflowStatusAlert.addClass("alert-danger");
                     getflowStatusAlert.html(`<b>Error starting Getflow:</b> ${data.error}`);

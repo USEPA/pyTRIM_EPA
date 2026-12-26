@@ -828,19 +828,27 @@ Resources:
               - Effect: "Allow"
                 Action: "secretsmanager:*"
                 Resource: "*"
-              - Effect: "Allow"
-                Action: "states:*"
-                Resource: !Ref DockerStateMachineWrapperModelRun
-              - Effect: "Allow"
-                Action: "states:*"
-                Resource: !Ref DockerStateMachineWrapperGetFlow
-              - Effect: "Allow"
-                Action: "states:DescribeExecution"
-                Resource: "*"
-                # Resource is like: arn:aws:states:us-east-1:426714360284:execution:DockerStateMachineWrapperModelRun-6igLbCu7FQcL:70e6b149-0e1d-4f43-b689-bdeda0d30f96 but I can't get wildcards working, so for now allow all.
-              - Effect: "Allow"
-                Action: "states:GetExecutionHistory"
-                Resource: "*"
+              - Effect: Allow
+                Action:
+                  - "states:*"
+                Resource:
+                  - !Ref DockerStateMachineWrapperModelRun
+                  - !Ref DockerStateMachineWrapperGetFlow
+              - Effect: Allow
+                Action:
+                  - states:DescribeExecution
+                  - states:GetExecutionHistory
+                Resource:
+                  - !Sub
+                    - 'arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:execution:${MachineName}:*'
+                    - MachineName: !Select
+                        - 6
+                        - !Split [':', !Ref DockerStateMachineWrapperModelRun]
+                  - !Sub
+                    - 'arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:execution:${MachineName}:*'
+                    - MachineName: !Select
+                        - 6
+                        - !Split [':', !Ref DockerStateMachineWrapperGetFlow]
               - Effect: "Allow"
                 Action: "ecs:DescribeTaskDefinition"
                 Resource: "*"

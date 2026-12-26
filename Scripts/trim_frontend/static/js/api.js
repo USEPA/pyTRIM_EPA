@@ -383,14 +383,13 @@ window.TRIM = (function(trim) {
         });
     };
 
-	api.checkGetflowStatus = function(execution_arn, callback_fxn) {
+	api.checkGetflowStatus = function(scenario_id, callback_fxn) {
         let url = api.getUrl('general_api.getflow_stepfxn_check');
-        let data = makeFormData({type: "data", name: "arn", value: execution_arn})
+        url += "?scenario_id=" + scenario_id;
 
         return AJAX.call({
-            method: 'POST',
+            method: 'GET',
             url: url,
-            data: data,
             callback: callback_fxn
         });
 	}

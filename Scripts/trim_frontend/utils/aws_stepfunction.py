@@ -15,7 +15,6 @@ class StepfnxHelper:
 
     # stepfunction data
     status = ""
-    output = {}
     logs = []
 
     # task data
@@ -48,6 +47,7 @@ class StepfnxHelper:
 
     def get_stepfnx_status(self):
         self.logger.info("Checking stepfunction status...")
+        stepfxn_output = {}
 
         exec_rsp = self.sfn_client.describe_execution(executionArn=self.execution_arn)
         self.status = exec_rsp.get("status", "").upper()
@@ -56,11 +56,11 @@ class StepfnxHelper:
             _output = exec_rsp.get("output", "{}")
             parsed_output = json.loads(_output)
             for key in parsed_output:
-                self.output[key] = parsed_output[key]
+                stepfxn_output[key] = parsed_output[key]
         elif self.task_failed():
             self.status = "FAILED"
 
-        return {"status": self.status, "output": self.output, "logs": self.get_logs()}
+        return {"status": self.status, "output": stepfxn_output, "logs": self.get_logs()}
 
     def fetch_task_metadata(self):
         # task information
