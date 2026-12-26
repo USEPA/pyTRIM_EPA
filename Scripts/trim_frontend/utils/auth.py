@@ -207,16 +207,17 @@ def init_auth(app, db, bcrypt, security):
 
     from trim_db.services import UserService
 
-    # Add a request loader to enable Api-Key auth
-    @app.login_manager.request_loader
-    def load_request(request):
-        # First check if an API key is present
-        api_key = request.headers.get('api-key')  # AWS doesn't allow underscores!
-        if api_key:
-            u = UserService.from_key(value=api_key)
-            if u is not None:
-                return u
-        return None
+    # Not offering api authentication at the moment; no keys have ever been issued either
+    # # Add a request loader to enable Api-Key auth
+    # @app.login_manager.request_loader
+    # def load_request(request):
+    #     # First check if an API key is present
+    #     api_key = request.headers.get('api-key')  # AWS doesn't allow underscores!
+    #     if api_key:
+    #         u = UserService.from_key(value=api_key)
+    #         if u is not None:
+    #             return u
+    #     return None
 
     # For EPA public, flask login needs to be disabled
     @app.before_request

@@ -788,7 +788,6 @@ Resources:
   ## IAM
 
   # this is the role the script running within the Docker container runs as...
-  # TODO NOT IN USE?!
   DockerRuntimeAssumedRole:
     Type: AWS::IAM::Role
     Properties:
@@ -1046,7 +1045,6 @@ Resources:
                       - '/*'
     
   # this is the role the step function assumes when running...
-  # TODO NOT IN USE?!?!?!
   StepFunctionAssumedRole:
     Type: AWS::IAM::Role
     Properties:

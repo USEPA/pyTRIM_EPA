@@ -22,6 +22,8 @@ class UserService(GenericService):
         return ApiKeyService.get(user_id=self._user.id)
 
     def generate_key(self, disable_old=True):
+        raise Exception("Generating API keys is currently disabled.")
+    
         if disable_old:
             old_k = self.get_key()
             if old_k:
@@ -43,7 +45,7 @@ class UserService(GenericService):
                 include_inactive=True
             )
         if not k:
-            raise TypeError(f'No Key Found with Value "{key_or_value}"!')
+            raise TypeError(f'No key found!')
         k.active = False
         ApiKeyService.update(k)
 
@@ -56,7 +58,7 @@ class UserService(GenericService):
                 include_inactive=True
             )
         if not k:
-            raise TypeError(f'No Key Found with Value "{key_or_value}"!')
+            raise TypeError(f'No key found!')
         k.active = True
         ApiKeyService.update(k)
 
