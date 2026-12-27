@@ -1,5 +1,6 @@
 import json
 import os
+from pathlib import Path
 from collections import OrderedDict
 from datetime import datetime
 from flask import current_app
@@ -20,10 +21,23 @@ root = os.path.dirname(os.path.abspath(__file__))
 forms = os.path.abspath(os.path.join(root, '../static/forms'))
 
 
+def resolve_form_path(path):
+    try:
+        forms_root = Path(forms).resolve()
+        candidate = Path(path)
+        if not candidate.is_absolute():
+            candidate = forms_root / candidate
+
+        candidate = candidate.resolve()
+        candidate.relative_to(forms_root)
+    except (OSError, RuntimeError, ValueError):
+        raise Exception("Invalid form path")
+
+    return candidate
+
+
 def assemble_json_form(path):
-    src = path
-    if not os.path.abspath(src) == src:
-        src = os.path.join(forms, src)
+    src = src = resolve_form_path(path)
 
     # Try reading in the JSON data
     data = None

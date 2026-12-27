@@ -824,9 +824,13 @@ Resources:
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
-              - Effect: "Allow"
-                Action: "secretsmanager:*"
-                Resource: "*"
+              - Sid: ReadDatabaseSecret
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !If # The ? match 6 characters to handle the randomly generated ARN
+                  - DoCreateSecret
+                  - !Ref DatabaseSecret
+                  - !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:pytrim/database/credentials-??????'
               - Effect: Allow
                 Action:
                   - "states:*"
@@ -1049,29 +1053,37 @@ Resources:
     Type: AWS::IAM::Role
     Properties:
       AssumeRolePolicyDocument:
-        Version: 2012-10-17
+        Version: '2012-10-17'
         Statement:
           - Effect: Allow
             Principal:
-              Service:
-                - 'states.amazonaws.com'
-            Action:
-              - 'sts:AssumeRole'
-      ManagedPolicyArns:
-        - !Sub "arn:${AWS::Partition}:iam::aws:policy/AdministratorAccess"
-        - !Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonECS_FullAccess"
-        - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaRole"
-        - !Sub "arn:${AWS::Partition}:iam::aws:policy/AWSXrayFullAccess"
+              Service: states.amazonaws.com
+            Action: sts:AssumeRole
       Policies:
         - PolicyName: !Sub '${EnvironmentName}CustomStepFunctionRolePolicy'
           PolicyDocument:
-             Version: 2012-10-17
-             Statement:
-                - Sid: CloudWatchAccessStmt
-                  Effect: Allow
-                  Action: "cloudwatch:*"
-                  Resource: '*'
-                # Path: /
+            Version: '2012-10-17'
+            Statement:
+              - Sid: RunConfiguredTasks
+                Effect: Allow
+                Action: ecs:RunTask
+                Resource:
+                  - !GetAtt DockerTaskDefModelRun.TaskDefinitionArn
+                  - !GetAtt DockerTaskDefGetFlow.TaskDefinitionArn
+                Condition:
+                  ArnEquals:
+                    ecs:cluster:
+                      - !GetAtt ContainerClusterModelRun.Arn
+                      - !GetAtt ContainerClusterGetFlow.Arn
+              - Sid: PassConfiguredTaskRoles
+                Effect: Allow
+                Action: iam:PassRole
+                Resource:
+                  - !GetAtt DockerTaskExecutionRole.Arn
+                  - !GetAtt DockerTaskTaskRole.Arn
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: ecs-tasks.amazonaws.com
 
   DockerTaskDefModelRun:
     Type: 'AWS::ECS::TaskDefinition'

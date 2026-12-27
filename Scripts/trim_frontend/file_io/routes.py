@@ -5,6 +5,7 @@ import pandas as pd
 import traceback
 import re
 import json
+from pathlib import Path
 import requests as pyRequest
 from decimal import Decimal
 from flask import Blueprint, request, abort
@@ -929,14 +930,21 @@ static = os.path.abspath(os.path.join(root, '../static'))
 @login_required
 def load_json_form():
     forms = request.args.getlist('form')
-
     json_forms = {}
 
     for form in forms:
-        json_forms[form] = None
+        form_path = Path(form)
+        if not form or form_path.anchor or '..' in form_path.parts:
+            raise ApiException("Invalid form path", 400)
+
         name = form
         if not name.endswith('.json'):
             name += '.json'
-        json_forms[form] = assemble_json_form(name)
+
+        try:
+            json_forms[form] = assemble_json_form(name)
+        except Exception as e:
+            print(e)
+            raise ApiException("Invalid", 400)
 
     return ApiResult(json_forms)
