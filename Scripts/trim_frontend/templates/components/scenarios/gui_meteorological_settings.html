@@ -252,7 +252,7 @@
                     }
                 }
                 // Add Listeners for Wet Dep. Interception Params.
-                this_chkbx.change(function(){
+                this_chkbx.off('change.wetDep').on('change.wetDep', function() {
                     if (this_chkbx.prop('checked')) {
                         // Set Calculated_WDIF for this media-compartment to 1 in the backend
                         // Display the calculated result and make the static value inactive
@@ -266,7 +266,7 @@
                     }
                     submit_meteo_value(this)
                 })
-                this_text.change(function (){
+                this_text.off('change.wetDep').on('change.wetDep', function() {
                     ErrorValidation.isPositiveValue(this);
                     submit_meteo_value(this)
                 })

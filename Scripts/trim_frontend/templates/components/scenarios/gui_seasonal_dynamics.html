@@ -187,6 +187,11 @@
         });
 
         function updateSeasonalData() {
+            if (!$(form).closest('.tab-pane').hasClass('active')) {
+                LoadingScreen.hide('seasonal_info_loading');
+                return;
+            }
+            
             if (!TRIM.store.currentScenario || !TRIM.store.currentScenario.parcels) {
                 // Parcels haven't loaded yet; wait a bit and try again
                 setTimeout(function() { updateSeasonalData(); }, 1000);
@@ -263,7 +268,7 @@
                 // this_chkbx.change(function () {
                 //
                 // })
-                $(this_text_lf).add(this_text_ae).blur(function () {
+                $(this_text_lf).add(this_text_ae).off('blur.seasonal').on('blur.seasonal', function () {
                     submit_seasonal_dyn_value(this)
                 })
             });
@@ -403,11 +408,11 @@
                 });
             }
 
-            useCustom.change(function(e) {
+            useCustom.off('change.seasonal').on('change.seasonal', function(e) {
                 updateFields();
             });
 
-            fileFields.change(function(e) {
+            fileFields.off('change.seasonal').on('change.seasonal', function(e) {
                 var me = $(this);
                 var loadingRequest = 'load_' + this.id;
                 LoadingScreen.show(loadingRequest);
@@ -436,7 +441,7 @@
                 });
             });
 
-            gui.find('select').on('change',function (){
+            gui.find('select').off('change.seasonal').on('change.seasonal', function () {
                 const sel = $(this);
                 const section = sel.closest('div.sd_subsection');
 

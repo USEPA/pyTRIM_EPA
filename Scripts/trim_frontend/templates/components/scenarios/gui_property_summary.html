@@ -106,24 +106,24 @@
         function attachGlobalEventHandlers() {
             const gui = $(form);
 
-            gui.find('.tree_grid_show_all').on('click', function(e) {
+            gui.find('.tree_grid_show_all').off('click.propertySummary').on('click.propertySummary', function(e) {
                 e.preventDefault();
                 showAll($(this).closest('.props-row').find('.tree-grid'));
             });
 
-            gui.find('.tree_grid_show_nz').on('click', function(e) {
+            gui.find('.tree_grid_show_nz').off('click.propertySummary').on('click.propertySummary', function(e) {
                 e.preventDefault();
                 showNonZero($(this).closest('.props-row').find('.tree-grid'));
             });
 
-            gui.on('click', "a.dropdown-item.prop-select-item", function (e) {
+            gui.off('click.propertySummary', 'a.dropdown-item.prop-select-item').on('click.propertySummary', 'a.dropdown-item.prop-select-item', function(e) {
                 e.preventDefault();
                 const me = $(e.target);
                 const tree = me.closest('.props-row').find('.tree-grid');
                 showPropValues(tree, me.text());
             });
 
-            gui.on('click', "#export-user-inputs", (e) => {
+            gui.off('click.propertySummary', '#export-user-inputs').on('click.propertySummary', '#export-user-inputs', (e) => {
                 TRIM.api.exportScenarioUserInputs(TRIM.store.currentScenario.id).on('load', (rsp) => {
                     console.log(rsp)
                 });
@@ -131,6 +131,11 @@
         }
 
         function updateSummaryFields() {
+            if (!$(form).closest('.tab-pane').hasClass('active')) {
+                LoadingScreen.hide('property_summary_loading');
+                return;
+            }
+
             if (
                 !TRIM.store.currentScenario
                 || !TRIM.store.currentScenario.parcels

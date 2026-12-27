@@ -225,7 +225,7 @@
 
             // find and highlight selected row and any associated rows used in calculations
             // NOTE: expects all calcs to include "= ("
-            $(lkTblId + ', ' + sedTblId).on('click', 'tbody tr', function() {
+            $(tblId).off('click.waterBodies', 'tbody tr').on('click.waterBodies', 'tbody tr', function() {
                 let color_white = "rgb(255, 255, 255)";
                 let color_hover = "rgb(246, 246, 246)";
                 let color_blue = "rgb(13, 202, 240, .2)";
@@ -262,7 +262,7 @@
                 $(this).css("background-color", color_green);
             })
 
-            $('label.editableCell').click(function () {
+            $(tblId).find('label.editableCell').click(function () {
                 $(this).siblings("input").show()
                 $(this).siblings("select").show()
                 $(this).prev("input").focus()
@@ -271,7 +271,7 @@
             });
 
             if (tblId == lkTblId) {
-                $('button.auto_calc').click(function (e) {                
+                $(tblId).find('button.auto_calc').click(function (e) {               
                     e.preventDefault()
                     let pcl = getParcelByKey('name', $(e.currentTarget).data('parcel'));
                     pcl.surface_water.fr_autocalc_changed = true;
@@ -283,7 +283,7 @@
                 });
 
                 // Calculate External Water Inflow from Other Water Bodies
-                $('.inflow-modal-btn').on('click', (e) => {
+                $(tblId).find('.inflow-modal-btn').on('click', (e) => {
                     e.preventDefault();
                     let thisPcl = getParcelByKey('name', $(e.currentTarget).data('parcel'));
 
@@ -319,12 +319,12 @@
 
                     $("#inflow-modal").modal("show");
                     $('[data-toggle="tooltip"]').tooltip();
-                    $(body).on('click', '#f-reset', (e) => {
+                    $(body).off('click.waterBodies', '#f-reset').on('click.waterBodies', '#f-reset', (e) => {
                         $('.inflow-fraction').each((i, el) => {$(el).val(0)});
                     });
                 });
 
-                $("#inflow-modal-save").click(function(e){
+                $("#inflow-modal-save").off('click.waterBodies').on('click.waterBodies', function(e) {
                     e.preventDefault();
                     $(this).removeAttr("data-dismiss");
 
@@ -368,7 +368,7 @@
                 });
             }
 
-            $('input.editableCell,select.editableCell').blur(function() {
+            $(tblId).find('input.editableCell, select.editableCell').blur(function() {
                 let focusTblId = $(this).closest(`table`).attr('id');
                 let elm = this;
                 let this_table = $(elm).closest("table").attr("id")
@@ -468,11 +468,19 @@
 
         var form = document.getElementById('lake-props-gui');
 
+        function updateLakePropsWhenVisible() {
+            if ($(form).closest('.tab-pane').hasClass('active')) {
+                updateLakeProps();
+            } else {
+                LoadingScreen.hide('lake_props_loading');
+            }
+        }
+
         form.addEventListener('form:visible', function () {
             console.log('lake props form visible')
             LoadingScreen.show('lake_props_loading');
-            document.body.removeEventListener('parcels:ready', updateLakeProps);
-            document.body.addEventListener('parcels:ready', updateLakeProps);
+            document.body.removeEventListener('parcels:ready', updateLakePropsWhenVisible);
+            document.body.addEventListener('parcels:ready', updateLakePropsWhenVisible);
             LoadingScreen.show('matrix_loading');
 
             if (waterParcels !== undefined) {
@@ -589,15 +597,6 @@
                 setTimeout(function() { updateLakeProps(); }, 1000);
                 return;
             }
-
-            // avoid stacking events... clean this all up eventually
-            $(lkTblId).off();
-            $(sedTblId).off();
-            $("label.editableCell").off();
-            $("input.editableCell,select.editableCell").off();
-            $("button.auto_calc").off();
-            $("#inflow-modal-save").off();
-            $(".inflow-modal-btn").off();
            
             waterParcels = TRIM.store.currentScenario.parcels.filter(
                 e => e.parcelType == "Water Only" || e.parcelType == "Water & Air"

@@ -573,7 +573,7 @@
             })
 
             let sort_order = "asc"
-            $('.sortClass').click(function(e){
+            $(form).find('.sortClass').off('click.abioticSort').on('click.abioticSort', function(e) {
                 e.preventDefault();
                 let Table = $(air_tblId, air_tblId, root_tblId, vadose_tblId, gw_tblId).dataTable()
                 let cellIndex = $(this).closest("th").index()
@@ -581,7 +581,7 @@
                 sort_order= sort_order == "desc" ? "asc" : "desc"
             });
 
-            $('label.editableCell').click(function () {
+            $(form).find('label.editableCell').off('click.abioticCells').on('click.abioticCells', function () {
                 $(this).siblings("input").show()
                 $(this).siblings("select").show()
                 $(this).prev("input").focus()
@@ -590,7 +590,7 @@
             });
 
             // save modified cell
-            $(`input.editableCell, select.editableCell`).blur(function () {
+            $(form).find('input.editableCell, select.editableCell').off('blur.abioticCells').on('blur.abioticCells', function () {
                 let focusTblId = $(this).closest(`table`).attr('id');
                 if (`#${focusTblId}` !== surfPrecip_tblId && `#${focusTblId}` !== air_tblId && `#${focusTblId}` !== soil_tblId && `#${focusTblId}` !== root_tblId
                 && `#${focusTblId}` !== vadose_tblId && `#${focusTblId}` !== gw_tblId) {

@@ -103,7 +103,7 @@
         }
 
         function attachGlobalEventHandlers() {
-            gui.on('click', 'a.dropdown-item.comp-item', function (e) {
+            gui.off('click.backgroundConc', 'a.dropdown-item.comp-item').on('click.backgroundConc', 'a.dropdown-item.comp-item', function (e) {
                 e.preventDefault();
                 const me = $(e.target);
                 showCompartmentValues(me.closest('.tab-pane'), me.text());

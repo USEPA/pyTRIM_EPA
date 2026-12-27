@@ -249,7 +249,7 @@
                 });
 
                 let sort_order = "asc"
-                $('.sortClass').click(function(e){
+                $(tblId).find('.sortClass').off('click.aquaticSort').on('click.aquaticSort', function(e) {
                     e.preventDefault();
                     let Table = $(tblId).dataTable()
                     let cellIndex = $(this).closest("th").index()
@@ -258,7 +258,7 @@
                 });
             }
             else { // Table redraw gets called twice, so these get attached twice
-                $('label.editableCell').click(function () {
+                $('#aquatic-food-web-props-gui').find('label.editableCell').off('click.aquaticCells').on('click.aquaticCells', function () {
                     $(this).siblings("input").show()
                     $(this).siblings("select").show()
                     $(this).prev("input").focus()
@@ -266,7 +266,7 @@
                     $(this).hide();
                 });
 
-                $('input.editableCell, select.editableCell').blur(function () {     
+                $('#aquatic-food-web-props-gui').find('input.editableCell, select.editableCell').off('blur.aquaticCells').on('blur.aquaticCells', function () {  
                     let focusTblId = $(this).closest(`table`).attr('id');
                     let focusTblClass = $(this).closest(`table`).attr('class');
                     if (!focusTblId?.includes("Aquatic") && !focusTblClass?.includes("diet")) {
@@ -378,11 +378,19 @@
 
         var form = document.getElementById('aquatic-food-web-props-gui');
 
+        function updateAquaticFoodWebWhenVisible() {
+            if ($(form).closest('.tab-pane').hasClass('active')) {
+                updateAquaticFoodWeb();
+            } else {
+                LoadingScreen.hide('aquatic_food_web_loading');
+            }
+        }
+
         form.addEventListener('form:visible', function() {
             console.log('aquatic food web form visible')
             LoadingScreen.show('aquatic_food_web_loading');
-            document.body.removeEventListener('parcels:ready', updateAquaticFoodWeb);
-            document.body.addEventListener('parcels:ready', updateAquaticFoodWeb);
+            document.body.removeEventListener('parcels:ready', updateAquaticFoodWebWhenVisible);
+            document.body.addEventListener('parcels:ready', updateAquaticFoodWebWhenVisible);
             TRIM.refreshParcels();
         });
 

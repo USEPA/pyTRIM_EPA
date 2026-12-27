@@ -127,7 +127,7 @@
 
         function attachGlobalEventHandlers() {
             // button that opens the "+ Add" modal for adding new chemical
-            $('#chemicals-add-btn').on('click', function(e) {
+            $('#chemicals-add-btn').off('click.emissions').on('click.emissions', function(e) {
                 // filter out already-in-use chemicals
                 let currentScenarioChemicalIds = new Set(TRIM.store.currentScenario.chemicals.map(x => x.id));
                 let unusedChemicals = TRIM.store.allChemicals.filter(x => !currentScenarioChemicalIds.has(x.id));
@@ -143,7 +143,7 @@
             });
 
             // button inside the "+ Add" modal that you click after picking a chemical
-            $('#add-chemicals-btn').on('click', function(e) {
+            $('#add-chemicals-btn').off('click.emissions').on('click.emissions', function(e) {
                 $("#chemicals-modal").modal('hide');
                 LoadingScreen.show('adding_chemical');
                 const chem = $('#chemical').find(":selected").val();
@@ -166,7 +166,7 @@
                 });
             });
 
-            gui.on('click', 'a[href*="remove-chemicals"]', function(e) {
+            gui.off('click.emissions', 'a[href*="remove-chemicals"]').on('click.emissions', 'a[href*="remove-chemicals"]', function(e) {
                 e.preventDefault();
                 LoadingScreen.show('removing_chemical');
                 $('html, body').animate({
@@ -187,13 +187,13 @@
                 });
             });
 
-            gui.on('click', 'a.dropdown-item.comp-item', function (e) {
+            gui.off('click.emissions', 'a.dropdown-item.comp-item').on('click.emissions', 'a.dropdown-item.comp-item', function(e) {
                 e.preventDefault();
                 const me = $(e.target);
                 showCompartmentValues(me.closest('.tab-pane'), me.text());
             });
 
-            $('#chemical').on('change',function(e) {
+            $('#chemical').off('change.emissions').on('change.emissions', function(e) {
                 $('#add-chemicals-btn').removeAttr('disabled');
             });
         }
