@@ -1,4 +1,5 @@
-from flask import Flask
+import os
+from flask import Flask, session
 from flask_admin import Admin
 from flask_assets import Environment
 from flask_bcrypt import Bcrypt
@@ -75,6 +76,20 @@ def create_app(testing=False):
     @app.context_processor
     def inject_template_globals():
         return dict(site_name="webTRIM.FaTE")
+
+
+    @app.before_request
+    def check_session():
+        """
+        Avoiding session weirdness by logging users out on new deployments
+        """
+        deploy_hash = os.getenv('DEPLOY_HASH')
+        if not deploy_hash:
+            return
+        elif deploy_hash != session.get("DEPLOY_HASH"):
+            session.clear()
+            session["DEPLOY_HASH"] = deploy_hash
+
 
     if not testing:
         from .utils.auth import define_superusers

@@ -42,7 +42,6 @@ class StepfnxHelper:
             stateMachineArn=statemachineArn,
             input=json.dumps(sfn_input),
         )
-        self.logger.info(f"Execution ARN: {rsp['executionArn']}")
         return rsp["executionArn"]
 
     def get_stepfnx_status(self):

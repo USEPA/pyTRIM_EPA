@@ -69,6 +69,8 @@ if __name__ == "__main__":
     copy_application_code_to_temp_dir(f"{proj_base_dir}{SEP}Scripts", temp_dir)
 
 	# copy GIS stuff in
+    os.makedirs(f"{temp_dir}{SEP}Scripts{SEP}trim_frontend{SEP}external_API{SEP}helpers{SEP}")
+    shutil.copy(f"{proj_base_dir}{SEP}Scripts{SEP}trim_frontend{SEP}external_API{SEP}helpers{SEP}convert_to_geojson.py", f"{temp_dir}{SEP}Scripts{SEP}trim_frontend{SEP}external_API{SEP}helpers{SEP}")
     shutil.copy(f"{proj_base_dir}{SEP}Scripts{SEP}trim_core{SEP}algorithms{SEP}GetFlow{SEP}getflow.py", temp_dir)
     shutil.copy(f"{proj_base_dir}{SEP}docker{SEP}getflow{SEP}processing_saga_nextgen-1.0.0.zip", temp_dir)
     

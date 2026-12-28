@@ -788,7 +788,6 @@ def run_getflow(scenario_id):
         metadata = ScenarioService.get_metadata(scenario_id)
         if "getflow_execution_arn" in metadata:
             del metadata["getflow_execution_arn"]
-            ParameterService.commit()
         
         state_machine_arn = os.environ.get("TRIM_DOCKERIZED_GETFLOW_STATEMACHINE_ARN")
         if state_machine_arn is not None:

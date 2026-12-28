@@ -58,7 +58,7 @@ class BeanstalkHelper(object):
             f.write("packages:\n")
             f.write("  yum:\n")
             f.write("    git: []\n")
-        
+
         zip_name = "TOMTEST.zip"
         with zipfile.ZipFile(zip_name, mode="w", compression=zipfile.ZIP_DEFLATED) as archive:
             for root, dirs, files in os.walk("."):
@@ -136,6 +136,25 @@ class BeanstalkHelper(object):
 
         print(f"application version created: {response}")
 
+    def set_git_hash(self):
+        """
+        Set eb env variable with deployed git hash
+        """
+        try:
+            git_hash = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"]).decode("utf-8").strip()
+        except Exception as e:
+            loggy(e)
+            loggy("Failed to fetch git hash... using random value instead")
+            import secrets
+
+            git_hash = secrets.token_hex(8)
+
+        return {
+            "Namespace": "aws:elasticbeanstalk:application:environment",
+            "OptionName": "DEPLOY_HASH",
+            "Value": git_hash,
+        }
+
     def push_to_eb(self, stack_name, zipped_file_path):
         s3 = boto3.resource("s3")
         eb_client = boto3.client("elasticbeanstalk")
@@ -160,7 +179,8 @@ class BeanstalkHelper(object):
         response = eb_client.update_environment(
             ApplicationName=stack_name,
             EnvironmentName=env_name,
-            VersionLabel=key
+            VersionLabel=key,
+            OptionSettings=[self.set_git_hash()]
         )
         print(f"updated: {response}!")
         print(f"note - it will take some time for beanstalk to complete updating...")
@@ -177,7 +197,6 @@ class BeanstalkHelper(object):
             EnvironmentName=env_name
         )
         await_beanstalk_app_deployment(stack_name)
-
 
     def build_etc(self, stack_name):
         (stack_id, outputs) = await_stack_completion(stack_name)

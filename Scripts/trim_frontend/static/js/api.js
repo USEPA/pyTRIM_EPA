@@ -384,7 +384,7 @@ window.TRIM = (function(trim) {
     };
 
 	api.checkGetflowStatus = function(scenario_id, callback_fxn) {
-        let url = api.getUrl('general_api.getflow_stepfxn_check');
+        let url = api.getUrl('scenario_api.getflow_stepfxn_check');
         url += "?scenario_id=" + scenario_id;
 
         return AJAX.call({
