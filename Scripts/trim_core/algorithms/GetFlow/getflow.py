@@ -12,79 +12,14 @@ import pandas as pd
 from qgis import processing
 from qgis.core import *
 from shapely.geometry import shape
+from trim_core.algorithms.utils import LoggingProcessingFeedback, get_geojson_bbox, get_parcel_vertices, loggy_safe
 from Scripts.trim_frontend.external_API.helpers import convert_to_geojson
 from trim_db.services import *
 
-
-# Output safe for viewing on the frontend!
-def loggy_safe(msg):
-    if "\n" in msg:
-        msg = msg.replace("\n", "\n[_$]")
-    msg = f"[_$] {msg}"
-    print(msg)
+qgs_proc_logging = LoggingProcessingFeedback(logger=loggy_safe)
 
 TEMP_PARCEL_NAME_COL = 'title' # actual TRIM parcels have a "title", not a "name"!
 
-
-class LoggingProcessingFeedback(QgsProcessingFeedback):
-    def __init__(self):
-        super().__init__()
-
-    # def setProgress(self, progress: float):
-    #    loggy_safe(f"[PROC_PROGRESS] {progress:.1f}%")
-
-    def pushInfo(self, info: str):
-        if info.strip():
-            loggy_safe(f"[PROC_INFO] {info}")
-
-    # def pushConsoleInfo(self, info: str):
-    #     loggy_safe(f"[PROC_CONSOLE] {info}")
-
-    def pushCommandInfo(self, info: str):
-        loggy_safe(f"[PROC_COMMAND] {info}")
-
-    def pushWarning(self, warning: str):
-        loggy_safe(f"[PROC_WARNING] {warning}")
-
-    def reportError(self, error: str, fatal: bool = False):
-        message = str(error)
-        if "SetColorTable() only supported for Byte or UInt16 bands" in message:
-            return
-        else:
-            loggy_safe(f"[PROC_ERROR] (fatal={fatal}): {message}")
-
-    @staticmethod
-    def rasterDiagnostics(layer, name):
-        if layer is None or not layer.isValid():
-            loggy_safe(f"{name}: INVALID layer")
-            return False
-
-        width, height = layer.width(), layer.height()
-        cells = width * height
-        loggy_safe(
-            f"{name}: {width}x{height} pixels ({cells:,} total), "
-            f"CRS={layer.crs().authid()}, extent={layer.extent().toString()}, "
-            f"cell={layer.rasterUnitsPerPixelX()}x{layer.rasterUnitsPerPixelY()}"
-        )
-
-        # A bounded sample helps distinguish an all-NoData raster from one
-        # that has data. It is not an exact NoData percentage.
-        try:
-            stats = layer.dataProvider().bandStatistics(1, QgsRasterBandStats.All, layer.extent(), 100000)
-            loggy_safe(
-                f"{name} sampled stats: valid samples={stats.elementCount}, "
-                f"min={stats.minimumValue}, max={stats.maximumValue}"
-            )
-            if stats.elementCount == 0:
-                loggy_safe(f"{name}: sample found no valid pixels")
-        except Exception as e:
-            loggy_safe(f"{name}: statistics check failed: {e}")
-
-        if width <= 0 or height <= 0:
-            loggy_safe(f"{name} is invalid or has zero dimensions")
-
-
-qgs_proc_logging = LoggingProcessingFeedback()
 
 def clear_mem(raster_layer):
     """
@@ -110,31 +45,6 @@ def clear_mem(raster_layer):
         
 
 ### START: Samuel's USGS_API_TNM.py functions
-
-def get_geojson_bbox(geojson_data):
-    """
-    Calculate the bounding box for all features in a GeoJSON
-    Returns (minx, miny, maxx, maxy)
-    """
-    # Initialize with the first feature's bounds
-    if not geojson_data['features']:
-        raise ValueError("No features found in GeoJSON")
-    
-    first_geom = shape(geojson_data['features'][0]['geometry'])
-    minx, miny, maxx, maxy = first_geom.bounds
-    
-    # Expand bounds to include all other features
-    for feature in geojson_data['features'][1:]:
-        geom = shape(feature['geometry'])
-        feat_minx, feat_miny, feat_maxx, feat_maxy = geom.bounds
-        
-        minx = min(minx, feat_minx)
-        miny = min(miny, feat_miny)
-        maxx = max(maxx, feat_maxx)
-        maxy = max(maxy, feat_maxy)
-    
-    return (minx, miny, maxx, maxy)
-
 def download_elevation_data(bbox, output_path="elevation.tif"):
     """
     Download elevation data from USGS TNM API for the given bbox
@@ -394,18 +304,7 @@ def build_parcel_flow_matrix(parcels_layer, accum_raster, direction_raster, name
 def run_getflow_v13_for_scenario_id(scenario_id):
     print(f"v13 entrypoint for '{scenario_id}', alternate construction approach...")
 
-    names_to_vertices = {}
-    parcels = ParcelService.get_all(scenario_id=scenario_id)
-    for p in parcels:
-        p_serialized = p.as_serializable()
-        if p_serialized['parcelType'] in ['Air Only']: # no air parcels
-            continue
-        loggy_safe(f"{p.name}\t{p_serialized['parcelType']}")
-        names_to_vertices[p.name] = [(v[1], v[0]) for v in p_serialized['vertices']]
-
-    # print(f"convert it ({names_to_vertices})")
-    # parcels_for_this_scenario = json.dumps(names_to_vertices)
-    parcels_for_this_scenario = names_to_vertices
+    parcels_for_this_scenario = get_parcel_vertices(scenario_id)
 
     loggy_safe(f"Loaded parcels: {parcels_for_this_scenario}")
     return run_getflow_v13(parcels_for_this_scenario)
@@ -537,7 +436,7 @@ def run_getflow_v13(parcels):
 
     result = processing.run("gdal:cliprasterbymasklayer", clip_params, feedback=qgs_proc_logging)
     ClippedRaster = QgsRasterLayer(result['OUTPUT'], "ClippedRaster")
-    LoggingProcessingFeedback.rasterDiagnostics(ClippedRaster, "ClippedRaster")
+    LoggingProcessingFeedback.rasterDiagnostics(ClippedRaster, "ClippedRaster", logger=loggy_safe)
     QgsProject.instance().addMapLayer(ClippedRaster)
 
     clear_mem(dem)
@@ -572,7 +471,7 @@ def run_getflow_v13(parcels):
 
     FILLED_DEM = results['output']
     FILLED_DEM = QgsRasterLayer(FILLED_DEM, "FILLED_DEM")
-    LoggingProcessingFeedback.rasterDiagnostics(FILLED_DEM, "FILLED_DEM")
+    LoggingProcessingFeedback.rasterDiagnostics(FILLED_DEM, "FILLED_DEM", logger=loggy_safe)
     QgsProject.instance().addMapLayer(FILLED_DEM)
 
     proc_params = {
@@ -612,19 +511,19 @@ def run_getflow_v13(parcels):
     """
     STREAM = results['stream']
     STREAM = QgsRasterLayer(STREAM, "STREAM")
-    LoggingProcessingFeedback.rasterDiagnostics(STREAM, "STREAM")
+    LoggingProcessingFeedback.rasterDiagnostics(STREAM, "STREAM", logger=loggy_safe)
     QgsProject.instance().addMapLayer(STREAM)
     """
     
     DRAINAGE = results['drainage']
     DRAINAGE = QgsRasterLayer(DRAINAGE, "DRAINAGE")
-    LoggingProcessingFeedback.rasterDiagnostics(DRAINAGE, "DRAINAGE")
+    LoggingProcessingFeedback.rasterDiagnostics(DRAINAGE, "DRAINAGE", logger=loggy_safe)
     QgsProject.instance().addMapLayer(DRAINAGE)
    
     
     ACCUMULATION = results['accumulation']
     ACCUMULATION = QgsRasterLayer(ACCUMULATION, "ACCUMULATION")
-    LoggingProcessingFeedback.rasterDiagnostics(ACCUMULATION, "ACCUMULATION")
+    LoggingProcessingFeedback.rasterDiagnostics(ACCUMULATION, "ACCUMULATION", logger=loggy_safe)
     QgsProject.instance().addMapLayer(ACCUMULATION)
 
     # Create an absolute value version of the accumulation raster using Raster Calculator
@@ -639,7 +538,7 @@ def run_getflow_v13(parcels):
 
     abs_result = processing.run("qgis:rastercalculator", abs_acc_params, feedback=qgs_proc_logging)
     ABS_ACCUMULATION = QgsRasterLayer(abs_result['OUTPUT'], "ABS_ACCUMULATION")
-    LoggingProcessingFeedback.rasterDiagnostics(ABS_ACCUMULATION, "ABS_ACCUMULATION")
+    LoggingProcessingFeedback.rasterDiagnostics(ABS_ACCUMULATION, "ABS_ACCUMULATION", logger=loggy_safe)
     QgsProject.instance().addMapLayer(ABS_ACCUMULATION)
 
     print(f"TIBSV13 build_parcel_flow_matrix...")

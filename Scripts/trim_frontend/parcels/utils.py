@@ -945,8 +945,8 @@ def delete_parcel_contents(del_parcel):
 # initialization/creation of the entity (i.e. compartment). In these cases we can get the default values from
 # the relevant flask form template (json) from the frontend.
 def get_default_value_from_json_form(form_name, parameter_name):
-    abiotic_form = ScenarioAbioticPropertiesForm()
-    parcels_form = ScenarioParcelsForm()
+    abiotic_form = ScenarioAbioticPropertiesForm(meta={'csrf': False})
+    parcels_form = ScenarioParcelsForm(meta={'csrf': False})
     json_forms = {
         'Abiotic_Air': getattr(abiotic_form, "AirAbioticTable"),
         'Abiotic_Surface_Soil': getattr(abiotic_form, "SurfaceSoilAbioticTable"),

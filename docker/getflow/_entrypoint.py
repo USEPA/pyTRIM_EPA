@@ -25,6 +25,7 @@ def loggy_safe(msg):
 INCOMING_TOKEN_ENV_KEY = "TASK_TOKEN_ENV_VARIABLE"
 STORAGE_BUCKET_NAME_KEY = "STORAGE_BUCKET_NAME"
 SCENARIO_ID_KEY = "TRIM_SCENARIO_ID.$"
+RUN_AS = "TRIM_QGIS_RUN_AS.$"
 
 loggy(f"QUICK SHIM FOR GETFLOW, SETTING DB CREDS, CORRECT REORDERING!")
 
@@ -54,6 +55,7 @@ os.environ["SQLALCHEMY_DATABASE_URI"] = (
 
 from getflow import run_getflow_v13, run_getflow_v13_for_scenario_id
 from trim_db import ScenarioService, ParameterService
+from trim_core.algorithms.NLCD_Vegetation.nlcd_tabulate import NLCDLandUse
 from trim_frontend import create_app
 
 
@@ -75,7 +77,7 @@ class DockerGetflowEntryPoint:
             try:
                 boto3.client('stepfunctions').send_task_failure(
                     taskToken=self.task_token,
-                    error="GetflowError",
+                    error=f"{self.run_as.title()}Error",
                     cause=err_msg
                 )
             except Exception as e:
@@ -103,12 +105,13 @@ class DockerGetflowEntryPoint:
         self.task_token = os.getenv(INCOMING_TOKEN_ENV_KEY)
         self.storage_bucket_name = os.getenv(STORAGE_BUCKET_NAME_KEY)
         self.scenario_id = int(os.getenv(SCENARIO_ID_KEY, -1))
+        self.run_as = os.getenv(RUN_AS, "getflow")
 
     def get_app_context(self):
         self.app = create_app()
         return self.app.app_context()
 
-    def launch_helper(self, scenario_id):
+    def start_qgis(self):
         # h/t https://gis.stackexchange.com/questions/348140/qgis-3-10-python-ide-application-path-not-initialized
         # see also https://docs.qgis.org/3.28/en/docs/pyqgis_developer_cookbook/index.html
         loggy_safe("Setting up qgs application/path/initialization...")
@@ -130,15 +133,15 @@ class DockerGetflowEntryPoint:
         provider = SagaNextGenAlgorithmProvider()
         provider.loadAlgorithms()
         QgsApplication.processingRegistry().addProvider(provider=provider)
+        return qgs
 
+    def launch_helper(self, scenario_id):
         try:
             loggy_safe("Running getflow...")
             saved_outputs, percent_matrix_df = run_getflow_v13_for_scenario_id(scenario_id)
             loggy_safe(f"Getflow run complete, percent flow matrix generated")
         except Exception as e:
             self.task_fail(f"Getflow run failed: {e}")
-
-        qgs.exitQgis()
 
         try:
             loggy_safe("Uploading results to s3...")
@@ -277,6 +280,20 @@ class DockerGetflowEntryPoint:
         metadata["has_getflow"] = True
         ParameterService.commit()
 
+    def launch_landuse(self):
+        try:
+            loggy_safe("Running NLCD vegetation...")
+            landuse_json = NLCDLandUse(scenario_id=self.scenario_id).run()
+
+            metadata = ScenarioService.get_metadata(self.scenario_id)
+            metadata["has_nlcd_landuse"] = True
+            ParameterService.commit()
+
+            loggy_safe("Run complete")
+            return landuse_json
+        except Exception as e:
+            self.task_fail(f"Landuse run failed: {e}")
+
     def launch(self):
         loggy(f"DockerGetflowEntryPoint.launch()")
         self.uuid = str(uuidlib.uuid1())
@@ -291,22 +308,22 @@ class DockerGetflowEntryPoint:
             scen = ScenarioService.get(self.scenario_id)
             loggy_safe(f"Loaded {scen} ({self.scenario_id})")
 
-            # model_output = { "fake": "hardcoded_output" }
-            # fake_parcels = { "x": "y" }
-            # hardcode for now
-            # fake_parcels = json.loads('{"E1": [[44.24230857894454, -85.36564449106953], [44.21761385490483, -85.39594865634041], [44.23446475981263, -85.42205322398412], [44.244984080277646, -85.40015747701385], [44.25070432459481, -85.40608220854818], [44.25529044063657, -85.38228207200879], [44.24230857894454, -85.36564449106953]], "E2": [[44.26507056695825, -85.33610064064906], [44.24230857894454, -85.36564449106953], [44.25529044063657, -85.38228207200879], [44.26980204643037, -85.37830428060558], [44.26507056695825, -85.33610064064906]], "E3": [[44.22647738643362, -85.33404253646208], [44.24230857894454, -85.36564449106953], [44.26507056695825, -85.33610064064906], [44.22647738643362, -85.33404253646208]], "LakeCadillac": [[44.23206535321081, -85.44781292630827], [44.24018602703797, -85.45013129952389], [44.24646032564297, -85.43673625431508], [44.25070432459481, -85.40608220854818], [44.244984080277646, -85.40015747701385], [44.23446475981263, -85.42205322398412], [44.23206535321081, -85.44781292630827]], "LakeMitchell": [[44.23970918183084, -85.45894643521314], [44.23464932547506, -85.45631362807308], [44.22892752001393, -85.48052774825459], [44.238525071310086, -85.48928604704837], [44.23631039070812, -85.51015140593478], [44.262881056386114, -85.49572597263389], [44.26878401863587, -85.48284612147161], [44.263803433303245, -85.47254224054217], [44.23970918183084, -85.45894643521314]], "N1": [[44.26696831920423, -85.43702373165462], [44.24646032564297, -85.43673625431508], [44.24018602703797, -85.45013129952389], [44.23970918183084, -85.45894643521314], [44.263803433303245, -85.47254224054217], [44.26878401863587, -85.48284612147161], [44.27417487841899, -85.4735100295159], [44.26696831920423, -85.43702373165462]], "N2": [[44.291009375300625, -85.40560961023537], [44.26696831920423, -85.43702373165462], [44.27417487841899, -85.4735100295159], [44.29193759780595, -85.48331523157111], [44.313482680048544, -85.49857586911367], [44.318920620853675, -85.42751294703508], [44.291009375300625, -85.40560961023537]], "NE1": [[44.26980204643037, -85.37830428060558], [44.25529044063657, -85.38228207200879], [44.25070432459481, -85.40608220854818], [44.24646032564297, -85.43673625431508], [44.26696831920423, -85.43702373165462], [44.291009375300625, -85.40560961023537], [44.26980204643037, -85.37830428060558]], "NE2": [[44.29875762171827, -85.38232693276689], [44.291009375300625, -85.40560961023537], [44.318920620853675, -85.42751294703508], [44.29875762171827, -85.38232693276689]], "NE3": [[44.26507056695825, -85.33610064064906], [44.26980204643037, -85.37830428060558], [44.291009375300625, -85.40560961023537], [44.29875762171827, -85.38232693276689], [44.26507056695825, -85.33610064064906]], "NW1": [[44.27417487841899, -85.4735100295159], [44.26878401863587, -85.48284612147161], [44.262881056386114, -85.49572597263389], [44.23631039070812, -85.51015140593478], [44.25439593613812, -85.56583916859093], [44.27992605076503, -85.5259089743607], [44.29193759780595, -85.48331523157111], [44.27417487841899, -85.4735100295159]], "NW2": [[44.29193759780595, -85.48331523157111], [44.27992605076503, -85.5259089743607], [44.25439593613812, -85.56583916859093], [44.27778718753971, -85.58841714514831], [44.313482680048544, -85.49857586911367], [44.29193759780595, -85.48331523157111]], "S1": [[44.23206535321081, -85.44781292630827], [44.23464932547506, -85.45631362807308], [44.23970918183084, -85.45894643521314], [44.24018602703797, -85.45013129952389], [44.23206535321081, -85.44781292630827]], "S2": [[44.21761385490483, -85.39594865634041], [44.21674520682198, -85.46420237645751], [44.23206535321081, -85.44781292630827], [44.23446475981263, -85.42205322398412], [44.21761385490483, -85.39594865634041]], "SE1": [[44.17957204740195, -85.45198221496595], [44.21674520682198, -85.46420237645751], [44.21761385490483, -85.39594865634041], [44.20226312542503, -85.35959166526649], [44.17957204740195, -85.45198221496595]], "SE2": [[44.22647738643362, -85.33404253646208], [44.20226312542503, -85.35959166526649], [44.21761385490483, -85.39594865634041], [44.24230857894454, -85.36564449106953], [44.22647738643362, -85.33404253646208]], "SW1": [[44.23464932547506, -85.45631362807308], [44.23206535321081, -85.44781292630827], [44.21674520682198, -85.46420237645751], [44.20943600317834, -85.51735250415958], [44.23631039070812, -85.51015140593478], [44.238525071310086, -85.48928604704837], [44.22892752001393, -85.48052774825459], [44.23464932547506, -85.45631362807308]], "SW2": [[44.20943600317834, -85.51735250415958], [44.21674520682198, -85.46420237645751], [44.17957204740195, -85.45198221496595], [44.18607795891237, -85.56167436349948], [44.222723194590145, -85.57903039347019], [44.20943600317834, -85.51735250415958]], "W1": [[44.23631039070812, -85.51015140593478], [44.20943600317834, -85.51735250415958], [44.222723194590145, -85.57903039347019], [44.25439593613812, -85.56583916859093], [44.23631039070812, -85.51015140593478]]}')
+            qgs = self.start_qgis()
 
-            # self.launch_helper(fake_parcels)
-            bucket, paths, presigned_urls = self.launch_helper(self.scenario_id)
+            if self.run_as == "landuse":
+                landuse_json = self.launch_landuse()
+                self.attempt_task_conclusion({"landuse": landuse_json})
+            else:
+                bucket, paths, presigned_urls = self.launch_helper(self.scenario_id)            
+                self.attempt_task_conclusion({
+                    "run_uuid": self.uuid,
+                    "bucket": bucket,
+                    "paths": paths,
+                    "presigned_urls": presigned_urls
+                })
 
-            self.attempt_task_conclusion({
-                "run_uuid": self.uuid,
-                "bucket": bucket,
-                "paths": paths,
-                "presigned_urls": presigned_urls
-            })
-
-            loggy_safe(f"Getflow run complete! Surface runoff matrix updated for {scen} ({self.scenario_id})")
+            qgs.exitQgis()
+            loggy_safe(f"{self.run_as} run complete! Surface runoff matrix updated for {scen} ({self.scenario_id})")
 
 if __name__ == "__main__":
     ep = DockerGetflowEntryPoint()

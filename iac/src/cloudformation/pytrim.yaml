@@ -1295,6 +1295,8 @@ Resources:
                     Value.$: $$.Task.Token
                   - Name: TRIM_SCENARIO_ID.$
                     Value.$: $.scenarioId
+                  - Name: TRIM_QGIS_RUN_AS.$
+                    Value.$: $.runAs
                   - Name: GENERATE_FAKE_RESULTS.$
                     Value.$: $.generateFakeResults
                   Name: pytrim_getflow_container

@@ -791,7 +791,7 @@ def run_getflow(scenario_id):
         
         state_machine_arn = os.environ.get("TRIM_DOCKERIZED_GETFLOW_STATEMACHINE_ARN")
         if state_machine_arn is not None:
-            sfn_input = {"scenarioId": str(scenario_id), "generateFakeResults": "false"}
+            sfn_input = {"scenarioId": str(scenario_id), "generateFakeResults": "false", "runAs": "getflow"}
             execution_arn = StepfnxHelper().start_stepfnx_execution(state_machine_arn, sfn_input)
 
             metadata["getflow_execution_arn"] = execution_arn
@@ -819,6 +819,67 @@ def check_getflow_status():
 
     metadata = ScenarioService.get_metadata(scenario_id)
     execution_arn = metadata.get("getflow_execution_arn")
+    try:
+        if execution_arn is None:
+            data_resp = {"error": "No execution arn supplied"}
+        else:
+            data_resp = StepfnxHelper(execution_arn).get_stepfnx_status()
+    except Exception as e:
+        traceback.print_exc()
+        data_resp = {"error": str(e) }
+    return ApiResult(data_resp)
+
+
+@scenario_api.route(
+    '/api/scenario/<int:scenario_id>/run_nlcd_landuse', methods=['POST']
+)
+@login_required
+def run_nlcd_landuse(scenario_id):
+    logger = make_logger('landuse_kickoff')
+    logger.info("Kicking off NLCD landuse...")
+
+    s = ScenarioService.get(scenario_id)
+    if not s:
+        return ApiException("Unknown Scenario")
+    if not current_user.can('edit', s):
+        abort(403)
+
+    logger.info(f"Scenario={s} (id={scenario_id})")
+    try:
+        metadata = ScenarioService.get_metadata(scenario_id)
+        if "landuse_execution_arn" in metadata:
+            del metadata["landuse_execution_arn"]
+        
+        state_machine_arn = os.environ.get("TRIM_DOCKERIZED_GETFLOW_STATEMACHINE_ARN")
+        if state_machine_arn is not None:
+            sfn_input = {"scenarioId": str(scenario_id), "generateFakeResults": "false", "runAs": "landuse"}
+            execution_arn = StepfnxHelper().start_stepfnx_execution(state_machine_arn, sfn_input)
+
+            metadata["landuse_execution_arn"] = execution_arn
+            ParameterService.commit()
+
+            data_resp = {}
+        else:
+            data_resp = { "error": "Missing required envrionment variable to run GetFlow" }
+    except Exception as e:
+        logger.warning(f"Error kicking off LandUse run: {traceback.format_exc()}")
+        data_resp = {"error": str(e)}
+
+    return ApiResult(data_resp)
+
+
+@scenario_api.route(
+    '/api/landuse_stepfxn_check', methods=['GET']
+)
+@login_required
+def check_nlcd_landuse_status():
+    scenario_id = int(request.args.get("scenario_id"))
+    scen = ScenarioService.get(scenario_id)
+    if not current_user.can('view', scen):
+        abort(403)
+
+    metadata = ScenarioService.get_metadata(scenario_id)
+    execution_arn = metadata.get("landuse_execution_arn")
     try:
         if execution_arn is None:
             data_resp = {"error": "No execution arn supplied"}

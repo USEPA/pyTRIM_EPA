@@ -267,6 +267,7 @@
                     "Precipitation Rate": scenario.parcels[0]?.precip_rate
                 },
                 "API Usage": {
+                    "NLCD Land Use": scn_metadata["has_nlcd_landuse"] ? 'Yes' : 'No',
                     "GetFlow": scn_metadata["has_getflow"] ? 'Yes' : 'No',
                     "Abiotic Media USDA": scn_metadata["abiotic_usda"] ? 'Yes' : 'No',
                     "Erosion USDA": scn_metadata["erosion_usda"] ? 'Yes' : 'No'

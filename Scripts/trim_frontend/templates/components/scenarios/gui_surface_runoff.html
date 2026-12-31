@@ -392,7 +392,7 @@
 
             // polling function
             let keepChecking = function () {
-                TRIM.api.checkGetflowStatus(TRIM.store.currentScenario.id, function (success, data) {
+                TRIM.api.checkQgisContainerStatus(TRIM.store.currentScenario.id, "getflow", function (success, data) {
                     console.log(data);
 
                     getflowStatusAlert.html("");
@@ -448,7 +448,7 @@
             };
 
             console.log("getflow kickoff (gui_surface_runoff.html)!");
-            TRIM.api.runGetFlow(TRIM.store.currentScenario.id, function (success, data) {
+            TRIM.api.runQgisContainer(TRIM.store.currentScenario.id, "getflow", function (success, data) {
                 if (data.error) {
                     getflowStatusAlert.addClass("alert-danger");
                     getflowStatusAlert.html(`<b>Error starting Getflow:</b> ${data.error}`);

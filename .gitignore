@@ -4,6 +4,7 @@
 # Ignore outputs
 **/Output_Files/*
 /docker/**/temp/
+*.tif
 
 # Ignore executables
 **/*.exe

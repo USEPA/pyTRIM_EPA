@@ -383,8 +383,11 @@ window.TRIM = (function(trim) {
         });
     };
 
-	api.checkGetflowStatus = function(scenario_id, callback_fxn) {
+	api.checkQgisContainerStatus = function(scenario_id, run_as, callback_fxn) {
         let url = api.getUrl('scenario_api.getflow_stepfxn_check');
+        if (run_as == "landuse") {
+            url = api.getUrl('scenario_api.landuse_stepfxn_check').replace("/0/", "/" + scenario_id + "/");
+        }
         url += "?scenario_id=" + scenario_id;
 
         return AJAX.call({
@@ -394,17 +397,15 @@ window.TRIM = (function(trim) {
         });
 	}
 
-    api.runGetFlow = function(scenario_id, callback_fxn) {
-        console.log("runGetFlow (api.js)");
+    api.runQgisContainer = function(scenario_id, run_as, callback_fxn) {
         let url = api.getUrl('scenario_api.run_getflow').replace("/0/", "/" + scenario_id + "/");
-        console.log("RUN GETFLOW URL IS: [" + url + "]");
-
-        let data = makeFormData([]);//scenario_info);
-
+        if (run_as == "landuse") {
+            url = api.getUrl('scenario_api.run_nlcd_landuse').replace("/0/", "/" + scenario_id + "/");
+        }
         return AJAX.call({
             method: 'POST',
             url: url,
-            data: data,
+            data: makeFormData([]),
             callback: callback_fxn
         });
     }

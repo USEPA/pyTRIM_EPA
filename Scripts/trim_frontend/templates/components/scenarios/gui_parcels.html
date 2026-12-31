@@ -146,6 +146,14 @@
             </div>
         </div>
         <div class="row mb-2">
+            <div class="col-sm text-right">
+                <button type="button" id="nlcd-landuse-btn" class="btn btn-sm btn-outline-warning text-dark">
+                    <i class="fa fa-cloud-download-alt mr-1"></i>
+                    Load Land Use from NLCD
+                </button>
+            </div>
+        </div>
+        <div class="row mb-2">
             <div class="col-sm">
                 <div class="text-center" id="mapid" style="width: 100%; height: 600px;"></div>
             </div>
@@ -275,6 +283,63 @@ onDomLoad(function () {
         loadOverlay();
         populateParcelsGui();
     });
+
+    // landuse docker run START
+    const landuseBtn = $('#nlcd-landuse-btn');
+    const landuseIdleHtml = landuseBtn.html();
+    let landuseTimerId = null;
+    let landuseStartTime = null;
+
+    form.addEventListener('form:visible', function () {
+        if (TRIM.store.currentScenario.metadata?.has_nlcd_landuse) {
+            landuseBtn.removeClass('btn-outline-warning text-dark').addClass('btn-success');
+        }
+    });
+
+    function landuseUpdateTimer() {
+        landuseBtn.html(`<i class="lds-dual-ring mr-3" style="margin-top: -2px;"></i>Loading Land Use from NLCD... (${timeElapsedStr(landuseStartTime)})`);
+    }
+
+    function landuseFail(message, data) {
+        clearInterval(landuseTimerId);
+        landuseBtn.prop('disabled', false).html(landuseIdleHtml);
+        const detail = data?.error || data?.message;
+        alert(detail ? `${message}: ${detail}` : message);
+    }
+
+    function landusePoll() {
+        TRIM.api.checkQgisContainerStatus(TRIM.store.currentScenario.id, 'landuse', function (success, data) {
+            console.log('polling...', data)
+            if (!success || data.error) {
+                landuseFail('Error checking the NLCD land use run', data);
+            } else if (data.status === 'SUCCEEDED') {
+                clearInterval(landuseTimerId);
+                setTimeout(() => $('#save-btn').click(), 1000); // reloads the page
+            } else if (['FAILED', 'TIMED_OUT', 'ABORTED'].includes(data.status)) {
+                landuseFail(`NLCD land use run ${data.status}`);
+            } else {
+                setTimeout(landusePoll, 15000);
+            }
+        });
+    }
+
+    landuseBtn.on('click', function (e) {
+        e.preventDefault();
+        landuseBtn.prop('disabled', true);
+        landuseStartTime = new Date().getTime();
+        landuseUpdateTimer();
+        landuseTimerId = setInterval(landuseUpdateTimer, 1000);
+
+        TRIM.api.runQgisContainer(TRIM.store.currentScenario.id, 'landuse', function (success, data) {
+            if (!success || data.error) {
+                landuseFail('Error starting the NLCD land use run', data);
+                return;
+            }
+            console.log("Land use NLCD run started")
+            setTimeout(landusePoll, 15000);
+        });
+    });
+    // landuse docker run END
 
     let parcelUploadUiInitialized = false;
     function populateParcelsGui() {
